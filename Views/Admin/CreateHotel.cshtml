@@ -19,6 +19,7 @@
 
     <div class="mgmt-creation-content-wrapper">
         <form asp-action="CreateHotel" method="post" enctype="multipart/form-data">
+            <div asp-validation-summary="All" class="alert alert-danger" role="alert"></div>
             <div class="mgmt-creation-content">
                 <div class="creation-header">
                     <h2>Detalhe os dados do seu hotel</h2>
@@ -82,10 +83,7 @@
 
                     <div class="mt-4">
                         <div class="section-sub-title">Estrutura de Propriedade</div>
-                        <div class="section-description">Informe a categoria estrutural do seu hotel</div>
-                        <div class="admin-form-group">
-                            <input asp-for="NewHotel.Type" class="admin-input" placeholder="Ex: Complexo Hoteleiro de Luxo" required>
-                        </div>
+                        <div class="section-description">Tipo selecionado: <strong>@(Model.NewHotel?.Type ?? "selecione o tipo na etapa Detalhes do hotel")</strong></div>
                     </div>
 
                     <div class="mt-5">
@@ -127,7 +125,7 @@
                             </div>
                             <div class="col-md-5 admin-form-group">
                                 <label>CEP / Código Postal</label>
-                                <input asp-for="NewHotel.ZipCode" class="admin-input" placeholder="Ex: 00000-000" required>
+                                <input asp-for="NewHotel.ZipCode" class="admin-input" placeholder="Ex: 00000-000">
                                 <a href="#" class="form-tip mt-2 d-inline-block link-info-blue">Não sei o CEP, como posso encontrar?</a>
                             </div>
                         </div>
@@ -277,7 +275,6 @@
                             <input asp-for="NewHotel.Price" type="number" class="admin-input" placeholder="Ex: 450.00" required>
                         </div>
                     </div>
-
 
                     <div class="section-footer-actions justify-content-end gap-3 mt-5">
                         <button type="submit" class="btn-save-exit d-flex align-items-center">Salvar e sair</button>

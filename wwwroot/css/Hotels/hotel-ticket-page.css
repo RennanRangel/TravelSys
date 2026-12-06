@@ -1,0 +1,106 @@
+.hotel-ticket-page { max-width: 1320px; color: #222; font-family: 'Montserrat', sans-serif; }
+.hotel-ticket-page .breadcrumbs { margin-bottom: 30px; }
+.hotel-ticket-page .breadcrumbs a { color: #28785d; font-weight: 600; text-decoration: none; }
+.hotel-ticket-page .breadcrumbs a:hover { text-decoration: underline; }
+.hotel-ticket-header { gap: 24px; align-items: flex-end; margin-bottom: 30px; }
+.hotel-ticket-eyebrow { display: inline-flex; align-items: center; gap: 7px; margin-bottom: 9px; color: #438e74; font-size: 10px; font-weight: 700; letter-spacing: .12em; }
+.hotel-ticket-page .header-left h1 { margin: 0 0 8px; color: #222; font-size: clamp(25px, 3vw, 34px); font-weight: 700; line-height: 1.2; }
+.hotel-ticket-page .location-box { max-width: 720px; color: #666; line-height: 1.5; }
+.hotel-ticket-page .location-box i { color: #438e74; }
+.hotel-ticket-page .header-right .price { margin-bottom: 4px; color: #28785d; font-size: 28px; }
+.hotel-ticket-price-caption { display: block; margin-bottom: 13px; color: #777; font-size: 12px; }
+.hotel-ticket-page .header-right .actions { align-items: center; gap: 9px; }
+.hotel-ticket-page .btn-share { border-color: #d7e6df; border-radius: 999px; color: #28785d; }
+.hotel-ticket-page .btn-share:hover { background: #f2faf6; }
+.hotel-ticket-page .btn-download { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; background: #8dd3bb; color: #17362b; }
+.hotel-ticket-page .boarding-pass-container { align-items: stretch; gap: 0; min-height: 320px; border: 1px solid #e7ece9; box-shadow: 0 8px 28px rgba(20,50,40,.08); }
+.hotel-ticket-page .pass-timeline { flex: 0 0 155px; width: auto; padding: 32px 18px; background: #f8fbf9; border-color: #dce8e2; }
+.hotel-ticket-page .time-block .time { color: #252525; font-size: 17px; }
+.hotel-ticket-page .time-block .airport { color: #737373; font-size: 11px; opacity: 1; }
+.hotel-ticket-page .path-vertical { gap: 8px; padding: 16px 0; }
+.hotel-ticket-page .path-vertical .line { border-color: #b4d6c7; background: #b4d6c7; }
+.hotel-ticket-page .path-vertical i { color: #438e74; font-size: 20px; opacity: 1; }
+.hotel-ticket-page .pass-main { min-width: 0; padding: 30px; }
+.hotel-ticket-page .pass-ticket-header { gap: 16px; margin: -30px -30px 27px; padding: 24px 30px; background: #eff8f3; }
+.hotel-ticket-page .profile-pic img { display: block; width: 48px; height: 48px; object-fit: cover; }
+.hotel-ticket-page .name-id h3 { margin: 0 0 4px; color: #222; font-size: 16px; }
+.hotel-ticket-page .name-id span { display: block; color: #6e7772; font-size: 11px; }
+.hotel-ticket-page .hotel-room-badge { max-width: 220px; color: #28785d; text-align: right; }
+.hotel-ticket-page .hotel-room-badge span { display: block; }
+.hotel-ticket-page .pass-ticket-details { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 14px; margin-bottom: 26px; }
+.hotel-ticket-page .detail-item { min-width: 0; gap: 10px; }
+.hotel-ticket-page .icon-circle { flex: 0 0 38px; width: 38px; height: 38px; background: #eff8f3; color: #438e74; }
+.hotel-ticket-page .detail-item .text { min-width: 0; }
+.hotel-ticket-page .detail-item .text label { color: #777; font-size: 10px; opacity: 1; }
+.hotel-ticket-page .detail-item .text span { display: block; color: #333; font-size: 12px; overflow-wrap: anywhere; }
+.hotel-ticket-page .pass-ticket-footer { gap: 16px; padding-top: 20px; }
+.hotel-reservation-code { min-width: 0; }
+.hotel-reservation-code > span { color: #777; font-size: 9px; font-weight: 700; letter-spacing: .12em; opacity: 1; }
+.hotel-reservation-code h2 { margin: 5px 0 0; color: #28785d; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.hotel-ticket-page .barcode-area { flex: 0 0 160px; height: 46px; opacity: .75; }
+.hotel-ticket-photo { position: relative; flex: 0 0 230px; width: auto; min-height: 320px; overflow: hidden; padding: 0; background: #edf2ef; border-left: 1px dashed #dce8e2; }
+.hotel-ticket-photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.hotel-ticket-photo::after { position: absolute; inset: 30% 0 0; background: linear-gradient(transparent, rgba(13,29,21,.8)); content: ""; }
+.hotel-ticket-photo-overlay { position: absolute; z-index: 1; right: 16px; bottom: 17px; left: 16px; display: grid; gap: 6px; color: #fff; }
+.hotel-ticket-photo-overlay > span { font-size: 10px; text-transform: uppercase; letter-spacing: .1em; }
+.hotel-ticket-photo-overlay > strong { font-size: 15px; line-height: 1.3; }
+.hotel-ticket-photo-overlay > a { display: inline-flex; align-items: center; gap: 7px; width: max-content; margin-top: 4px; color: #fff; font-size: 11px; font-weight: 600; text-decoration: none; }
+.hotel-ticket-photo-overlay > a:hover { text-decoration: underline; }
+.hotel-ticket-page .hotel-ticket-label { flex: 0 0 65px; width: auto; background: #f8fbf9; border-color: #dce8e2; }
+.hotel-ticket-page .hotel-ticket-label .pass-label-text { color: #438e74; font-size: 19px; letter-spacing: .1em; }
+.hotel-ticket-page .terms-conditions-container { padding-top: 35px; border-top: 1px solid #e8ecea; }
+.hotel-ticket-page .terms-conditions-container h2 { margin-bottom: 22px; color: #222; font-size: 22px; }
+.hotel-ticket-terms-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hotel-ticket-term-card { display: flex; align-items: flex-start; gap: 12px; padding: 17px; border: 1px solid #e8eeeb; border-radius: 13px; background: #fff; }
+.hotel-ticket-term-icon { display: grid; place-items: center; flex: 0 0 34px; width: 34px; height: 34px; border-radius: 10px; background: #eff8f3; color: #438e74; }
+.hotel-ticket-term-card h3 { margin: 0 0 6px; color: #333; font-size: 12px; font-weight: 700; }
+.hotel-ticket-term-card p { margin: 0; color: #707070; font-size: 11px; line-height: 1.6; }
+.hotel-ticket-term-card p strong { color: #333; }
+.hotel-ticket-contact { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 20px; padding: 16px 0 0; border-top: 1px solid #edf0ee; color: #666; font-size: 12px; }
+.hotel-ticket-contact a { display: inline-flex; align-items: center; gap: 8px; color: #28785d; font-weight: 650; text-decoration: none; }
+.hotel-ticket-contact a:hover { text-decoration: underline; }
+
+@media (max-width: 1000px) {
+    .hotel-ticket-page .boarding-pass-container { flex-wrap: wrap; }
+    .hotel-ticket-page .pass-timeline { flex-basis: 135px; }
+    .hotel-ticket-photo { flex: 0 0 200px; }
+    .hotel-ticket-page .hotel-ticket-label { flex-basis: 55px; }
+    .hotel-ticket-terms-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+    .hotel-ticket-page.main-container { width: min(100% - 32px, 620px); padding: 24px 0 52px; }
+    .hotel-ticket-header { align-items: flex-start; flex-direction: column; gap: 18px; margin-bottom: 24px; }
+    .hotel-ticket-page .header-right { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; width: 100%; gap: 6px 12px; text-align: left; }
+    .hotel-ticket-page .header-right .price { margin: 0; font-size: 24px; }
+    .hotel-ticket-price-caption { margin: 0; }
+    .hotel-ticket-page .header-right .actions { width: 100%; justify-content: flex-start; margin-top: 7px; }
+    .hotel-ticket-page .boarding-pass-container { display: grid; grid-template-columns: minmax(0, 1fr) 54px; }
+    .hotel-ticket-page .pass-timeline { grid-column: 1; grid-row: 2; flex-direction: row; align-items: center; width: auto; min-height: 90px; padding: 16px; border-right: 0; border-top: 1px dashed #dce8e2; }
+    .hotel-ticket-page .path-vertical { flex: 1; flex-direction: row; max-width: 115px; padding: 0 10px; }
+    .hotel-ticket-page .path-vertical .line { width: auto; height: 1px; min-width: 15px; border: 0; }
+    .hotel-ticket-page .pass-main { grid-column: 1 / -1; grid-row: 1; padding: 23px; }
+    .hotel-ticket-page .pass-ticket-header { margin: -23px -23px 21px; padding: 18px 23px; }
+    .hotel-ticket-photo { grid-column: 1; grid-row: 3; width: 100%; min-height: 190px; border-top: 1px dashed #dce8e2; border-left: 0; }
+    .hotel-ticket-page .hotel-ticket-label { grid-column: 2; grid-row: 2 / 4; flex-basis: auto; width: auto; border-top: 1px dashed #dce8e2; border-left: 1px dashed #dce8e2; }
+    .hotel-ticket-page .terms-conditions-container { padding-top: 28px; }
+}
+@media (max-width: 480px) {
+    .hotel-ticket-page.main-container { width: calc(100% - 24px); }
+    .hotel-ticket-page .breadcrumbs { margin-bottom: 22px; font-size: 11px; }
+    .hotel-ticket-page .pass-ticket-header { align-items: flex-start; flex-direction: column; gap: 12px; }
+    .hotel-ticket-page .hotel-room-badge { text-align: left; }
+    .hotel-ticket-page .pass-ticket-details { grid-template-columns: 1fr; gap: 14px; }
+    .hotel-ticket-page .pass-main { padding: 18px; }
+    .hotel-ticket-page .pass-ticket-header { margin: -18px -18px 19px; padding: 17px 18px; }
+    .hotel-ticket-page .barcode-area { flex-basis: 115px; height: 38px; }
+    .hotel-ticket-page .hotel-ticket-label .pass-label-text { font-size: 15px; }
+    .hotel-ticket-page .header-right .actions { gap: 8px; }
+    .hotel-ticket-page .btn-download { padding: 0 14px; }
+    .hotel-ticket-contact { align-items: flex-start; flex-direction: column; }
+}
+@media print {
+    body { background: #fff !important; }
+    .hotel-ticket-page.main-container { max-width: 100%; padding: 0; }
+    .hotel-ticket-page .breadcrumbs, .hotel-ticket-header .actions, .hotel-ticket-contact { display: none !important; }
+    .hotel-ticket-page .boarding-pass-container, .hotel-ticket-term-card { break-inside: avoid; box-shadow: none; }
+}

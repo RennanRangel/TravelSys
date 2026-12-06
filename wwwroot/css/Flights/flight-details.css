@@ -1,17 +1,13 @@
-/* =============================================
-   Flight Details Page — Airbnb Style
-   ============================================= */
+﻿
 
-/* Page container */
 #flight-details-page {
-    max-width: 1200px;
-    margin: 32px auto 64px auto;
-    padding: 0 40px;
+    max-width: 1600px;
+    margin: 30px auto 64px;
+    padding: 0 clamp(22px, 3vw, 54px);
     font-family: 'Montserrat', sans-serif;
     color: #222;
 }
 
-/* ── Breadcrumbs ── */
 .breadcrumbs {
     display: flex;
     align-items: center;
@@ -27,14 +23,13 @@
     font-weight: 500;
     transition: color 0.2s;
 }
-.breadcrumbs a:hover { color: #8DD3BB; }
+.breadcrumbs a:hover { color: var(--listing-accent, #8DD3BB); }
 .breadcrumbs i { font-size: 10px; color: #717171; }
 
-/* ── Header section ── */
 .flight-header {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: stretch;
     gap: 40px;
     margin-bottom: 36px;
 }
@@ -71,7 +66,7 @@
 }
 
 .rating-badge {
-    background: #8DD3BB;
+    background: var(--listing-accent, #8DD3BB);
     color: #112211;
     padding: 5px 12px;
     border-radius: 8px;
@@ -81,12 +76,147 @@
 .rating-label { font-weight: 600; }
 .rating-reviews { color: #717171; }
 
-/* Header right */
 .header-right {
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 22px;
+}
+
+.booking-summary-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+    align-items: end;
+    gap: 20px 48px;
+    margin: 52px 0 24px;
+    padding: 30px;
+    border: 1px solid #e8e8e8;
+    border-radius: 22px;
+    background: linear-gradient(135deg, #f7fbf9, #fff 58%);
+}
+
+.booking-summary-heading { padding: 0 0 4px 4px; }
+.booking-summary-eyebrow {
+    color: #438e74;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+}
+.booking-summary-heading h2 {
+    margin: 9px 0 7px;
+    color: #222;
+    font-size: 25px;
+    font-weight: 700;
+}
+.booking-summary-heading p { margin: 0; color: #717171; font-size: 14px; }
+
+.flight-booking-card {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+        "top top top top"
+        "note note note note"
+        "dates dates guests guests"
+        "policy policy reserve reserve"
+        "payment payment payment payment";
+    align-items: center;
+    gap: 12px 16px;
+    width: 100%;
+    padding: 22px;
+    border: 1px solid #ebebeb;
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 8px 28px rgba(20, 50, 40, .09);
+    box-sizing: border-box;
+}
+
+.flight-booking-card .booking-card-topline {
+    grid-area: top;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 4px;
+}
+
+.booking-total {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 7px;
+    color: #222;
+    font-size: 21px;
+    line-height: 1.25;
+}
+
+.booking-total > span { font-weight: 700; text-decoration: underline; }
+.booking-total strong { font-size: 23px; font-weight: 700; }
+
+.booking-card-quick-actions { display: flex; gap: 8px; }
+.booking-card-quick-actions .btn-icon { width: 38px; height: 38px; font-size: 15px; }
+
+.booking-card-price-note {
+    grid-area: note;
+    margin: -10px 0 2px;
+    color: #717171;
+    font-size: 13px;
+}
+
+.booking-card-travel-dates {
+    grid-area: dates;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+    border: 1px solid #d8d8d8;
+    border-radius: 12px;
+}
+
+.booking-card-travel-dates > div { min-width: 0; padding: 11px 12px; }
+.booking-card-travel-dates > div + div { border-left: 1px solid #d8d8d8; }
+.booking-card-travel-dates span,
+.booking-card-guests > span {
+    display: block;
+    margin-bottom: 3px;
+    color: #555;
+    font-size: 10px;
+    font-weight: 700;
+}
+.booking-card-travel-dates strong,
+.booking-card-guests strong {
+    display: block;
+    color: #222;
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+
+.booking-card-guests {
+    grid-area: guests;
+    padding: 11px 12px;
+    border: 1px solid #d8d8d8;
+    border-radius: 12px;
+}
+
+.booking-card-policy {
+    grid-area: policy;
+    margin: 0;
+    padding: 9px 12px;
+    border-radius: 9px;
+    background: #f3f3f3;
+    color: #454545;
+    font-size: 12px;
+    line-height: 1.45;
+}
+.booking-card-policy i { margin-right: 5px; color: #6bb99e; }
+
+.booking-card-form { grid-area: reserve; margin: 0; }
+.booking-card-form .btn-book-now { width: 100%; padding: 14px 20px; }
+.booking-card-payment-note {
+    grid-area: payment;
+    margin: 0;
+    color: #454545;
+    font-size: 14px;
+    text-align: center;
 }
 
 .price-box {
@@ -129,14 +259,14 @@
     border-color: #222;
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
-.btn-icon.favorite:hover i { color: #ff385c; }
+.btn-icon.favorite:hover i { color: #6bb99e; }
 
 .btn-book-now {
     padding: 14px 34px;
-    background: #8DD3BB;
+    background: var(--listing-accent, #8DD3BB);
     color: #fff;
     border: none;
-    border-radius: 12px;
+    border-radius: 28px;
     font-family: inherit;
     font-size: 15px;
     font-weight: 700;
@@ -149,9 +279,11 @@
     transform: translateY(-2px);
     box-shadow: 0 6px 18px rgba(141, 211, 187, 0.45);
 }
+.flight-details-listing-header .btn-search-listing { background: #8DD3BB; }
+.flight-details-listing-header .btn-search-listing:hover { background: #6bb99e; }
+.flight-details-listing-header .btn-search-listing:focus-visible { outline-color: rgba(141, 211, 187, .3); }
 .form-inline-block { display: inline-block; }
 
-/* ── Gallery Layout ── */
 .flight-gallery {
     display: grid;
     grid-template-columns: 2fr 1.1fr;
@@ -218,14 +350,12 @@
     transform: scale(1.03);
 }
 
-/* ── Divider ── */
 .section-divider {
     border: none;
     border-top: 1px solid #ebebeb;
     margin: 44px 0;
 }
 
-/* ── Features section ── */
 .features-section {
     padding: 10px 0;
 }
@@ -267,7 +397,6 @@
     box-shadow: 0 2px 8px rgba(0,0,0,0.06);
 }
 
-/* Amenities Row */
 .flight-amenities-row {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -285,7 +414,7 @@
 }
 .amenity-card i {
     font-size: 26px;
-    color: #8DD3BB;
+    color: var(--listing-accent, #8DD3BB);
 }
 .amenity-text h4 {
     font-size: 16px;
@@ -300,7 +429,6 @@
     margin: 0;
 }
 
-/* ── Features Gallery (flight photos grid) ── */
 .features-gallery {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
@@ -320,7 +448,6 @@
     box-shadow: 0 8px 24px rgba(0,0,0,0.12);
 }
 
-/* ── Technical Info Grid ── */
 .additional-info-section h2 {
     font-size: 22px;
     font-weight: 700;
@@ -352,7 +479,6 @@
 }
 .status-active { color: #2e7d32; }
 
-/* ── Flight Schedules Timeline ── */
 .schedules-section h2 {
     font-size: 22px;
     font-weight: 700;
@@ -391,7 +517,7 @@
     align-items: center;
     gap: 10px;
 }
-.leg-header h3 i { color: #8DD3BB; font-size: 18px; }
+.leg-header h3 i { color: var(--listing-accent, #8DD3BB); font-size: 18px; }
 .leg-duration {
     font-size: 14px;
     font-weight: 600;
@@ -435,7 +561,7 @@
     transition: transform 0.2s, color 0.2s;
 }
 .flight-inline-amenities i:hover {
-    color: #8DD3BB;
+    color: var(--listing-accent, #8DD3BB);
     transform: scale(1.15);
 }
 .amenity-sep {
@@ -480,7 +606,7 @@
     max-width: 380px;
 }
 .timeline-path .path-dot {
-    color: #8DD3BB;
+    color: var(--listing-accent, #8DD3BB);
     font-size: 20px;
     line-height: 0;
 }
@@ -491,12 +617,11 @@
 }
 .timeline-path i {
     font-size: 18px;
-    color: #8DD3BB;
+    color: var(--listing-accent, #8DD3BB);
     transform: rotate(90deg);
 }
 .plane-icon-rotated { transform: rotate(-90deg) !important; }
 
-/* ── Policies Cards ── */
 .policies-section-details h2 {
     font-size: 22px;
     font-weight: 700;
@@ -522,7 +647,7 @@
     color: #222;
     margin-bottom: 8px;
 }
-.policy-title i { color: #8DD3BB; }
+.policy-title i { color: var(--listing-accent, #8DD3BB); }
 .policy-text {
     font-size: 13px;
     color: #717171;
@@ -530,10 +655,21 @@
     margin: 0;
 }
 
-/* ── Responsive breakpoints ── */
 @media (max-width: 992px) {
     .flight-header { flex-direction: column; align-items: flex-start; gap: 20px; }
     .header-right { align-items: flex-start; width: 100%; }
+    .booking-summary-section { grid-template-columns: 1fr; gap: 18px; }
+    .flight-booking-card {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-areas:
+            "top top"
+            "note note"
+            "dates dates"
+            "guests guests"
+            "policy policy"
+            "reserve reserve"
+            "payment payment";
+    }
     .flight-amenities-row { grid-template-columns: repeat(2, 1fr); }
     .info-grid-details { grid-template-columns: repeat(2, 1fr); }
     .leg-body { flex-direction: column; align-items: flex-start; gap: 24px; }
@@ -552,6 +688,9 @@
 }
 
 @media (max-width: 576px) {
+    .booking-summary-section { margin-top: 36px; padding: 20px 16px; border-radius: 18px; }
+    .booking-summary-heading h2 { font-size: 22px; }
+    .flight-booking-card { padding: 17px; }
     .flight-amenities-row { grid-template-columns: 1fr; }
     .info-grid-details { grid-template-columns: 1fr; }
     .station-time { font-size: 16px; }

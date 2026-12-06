@@ -1,0 +1,76 @@
+.hotel-payment-page { padding-bottom: 72px; }
+.hotel-payment-page .payment-stay-panel,
+.hotel-payment-page .payment-options-panel,
+.hotel-payment-page .hotel-saved-cards-panel { min-width: 0; }
+.hotel-payment-page .payment-stay-details { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-top: 17px; border-top: 1px solid #ededed; }
+.payment-stay-date, .payment-stay-room { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 13px; border: 1px solid #edf0ee; border-radius: 12px; }
+.payment-stay-date > i, .payment-stay-room > i { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; background: #eef8f3; color: #438e74; }
+.payment-stay-date > div, .payment-stay-room > div { display: grid; gap: 4px; min-width: 0; }
+.payment-stay-date span, .payment-stay-room span { color: #777; font-size: 11px; }
+.payment-stay-date strong, .payment-stay-room strong { color: #333; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.hotel-payment-form { display: grid; gap: 18px; }
+.hotel-payment-plans { display: grid; gap: 10px; }
+.hotel-payment-plan { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 16px; border: 1px solid #e8e8e8; border-radius: 13px; background: #fff; cursor: pointer; transition: border-color .18s, background .18s, box-shadow .18s; }
+.hotel-payment-plan:hover { border-color: #9acdb8; }
+.hotel-payment-plan.is-selected { border-color: #438e74; background: #f3faf6; box-shadow: 0 0 0 1px #438e74; }
+.hotel-payment-plan > input, .hotel-saved-card > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.hotel-plan-radio, .hotel-card-select { display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid #aeb7b2; border-radius: 50%; background: #fff; }
+.hotel-payment-plan.is-selected .hotel-plan-radio, .hotel-saved-card.is-selected .hotel-card-select { border-color: #438e74; }
+.hotel-payment-plan.is-selected .hotel-plan-radio::after, .hotel-saved-card.is-selected .hotel-card-select::after { width: 9px; height: 9px; border-radius: 50%; background: #438e74; content: ""; }
+.hotel-plan-copy { display: grid; gap: 4px; min-width: 0; }
+.hotel-plan-copy strong { color: #292929; font-size: 13px; font-weight: 650; }
+.hotel-plan-copy > span { color: #737373; font-size: 11px; line-height: 1.45; }
+.hotel-plan-amount { color: #28785d; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.hotel-saved-cards { display: grid; gap: 10px; }
+.hotel-saved-card { position: relative; display: grid; grid-template-columns: 20px 26px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-width: 0; padding: 15px; border: 1px solid #e8e8e8; border-radius: 12px; cursor: pointer; transition: border-color .18s, background .18s; }
+.hotel-saved-card.is-selected { border-color: #438e74; background: #f3faf6; }
+.hotel-card-brand { color: #438e74; font-size: 24px; }
+.hotel-card-number { color: #333; font-size: 12px; font-weight: 650; }
+.hotel-card-expiry { color: #777; font-size: 11px; white-space: nowrap; }
+.hotel-no-cards { display: flex; align-items: center; gap: 12px; padding: 16px; border: 1px dashed #d9e5df; border-radius: 12px; background: #f8fbf9; }
+.hotel-no-cards > i { color: #438e74; font-size: 19px; }
+.hotel-no-cards > div { display: grid; gap: 4px; }
+.hotel-no-cards strong { color: #333; font-size: 13px; }
+.hotel-no-cards span { color: #777; font-size: 11px; line-height: 1.45; }
+.hotel-add-card-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; margin-top: 12px; border: 1px dashed #83bda6; border-radius: 11px; background: #fff; color: #28785d; font: inherit; font-size: 13px; font-weight: 650; cursor: pointer; transition: background .18s; }
+.hotel-add-card-button:hover { background: #f3faf6; }
+.hotel-confirm-button { width: 100%; }
+.hotel-confirm-button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; transform: none; }
+.hotel-payment-secure-note { display: flex; justify-content: center; align-items: center; gap: 7px; margin: -8px 0 0; color: #717171; font-size: 12px; }
+.hotel-payment-secure-note i { color: #438e74; }
+.hotel-summary-protection { display: flex; align-items: center; gap: 10px; margin: 0 18px; padding: 14px 0; border-bottom: 1px solid #ededed; color: #5b6962; font-size: 11px; line-height: 1.45; }
+.hotel-summary-protection i { color: #438e74; font-size: 17px; }
+.hotel-payment-summary .booking-price-breakdown { padding-bottom: 10px; }
+.hotel-payment-due-now { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 20px; padding: 14px 0; border-top: 1px solid #e8e8e8; color: #555; font-size: 12px; }
+.hotel-payment-due-now strong { color: #28785d; font-size: 16px; white-space: nowrap; }
+.hotel-payment-alert, .hotel-payment-success { display: flex; align-items: center; gap: 9px; margin: -7px 0 20px; padding: 12px 15px; border-radius: 10px; font-size: 13px; }
+.hotel-payment-alert { border: 1px solid #f2d0c8; background: #fff7f4; color: #a74731; }
+.hotel-payment-success { border: 1px solid #d3eadf; background: #f3faf6; color: #28785d; }
+
+.hotel-payment-modal { position: fixed; z-index: 1200; inset: 0; display: none; align-items: center; justify-content: center; padding: 20px; background: rgba(18, 31, 25, .48); }
+.hotel-payment-modal.is-open { display: flex; }
+.hotel-payment-modal-card { position: relative; width: min(100%, 520px); max-height: min(90vh, 760px); overflow-y: auto; padding: 30px; border: 1px solid #e6eae8; border-radius: 20px; background: #fff; box-shadow: 0 20px 70px rgba(0,0,0,.2); }
+.hotel-modal-close { position: absolute; top: 17px; right: 18px; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #f2f4f3; color: #333; font-size: 23px; cursor: pointer; }
+.hotel-payment-modal-card h2 { margin: 7px 42px 6px 0; color: #222; font-size: 23px; }
+.hotel-modal-description { margin: 0 0 20px; color: #717171; font-size: 13px; }
+.hotel-add-card-form { display: grid; gap: 14px; }
+.hotel-add-card-form > label, .hotel-modal-fields-row > label { display: grid; gap: 7px; color: #4f5552; font-size: 12px; font-weight: 650; }
+.hotel-add-card-form input:not([type="checkbox"]), .hotel-add-card-form select { width: 100%; min-height: 46px; padding: 10px 12px; border: 1px solid #d8dfdb; border-radius: 9px; background: #fff; color: #333; font: inherit; font-size: 13px; box-sizing: border-box; }
+.hotel-add-card-form input:focus, .hotel-add-card-form select:focus { outline: 2px solid rgba(67,142,116,.22); border-color: #438e74; }
+.hotel-modal-fields-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hotel-save-card-option { display: flex !important; grid-template-columns: auto 1fr; align-items: center; gap: 9px !important; color: #555 !important; font-weight: 500 !important; }
+.hotel-save-card-option input { accent-color: #438e74; }
+.hotel-add-card-form > .booking-continue-button { margin-top: 4px; }
+
+@media (max-width: 720px) {
+    .hotel-payment-page .booking-main-column { grid-row: 2; }
+    .hotel-payment-page .booking-summary-column { grid-row: 1; }
+}
+@media (max-width: 520px) {
+    .hotel-payment-page .payment-stay-details { grid-template-columns: 1fr; }
+    .hotel-payment-plan { grid-template-columns: 20px minmax(0, 1fr); }
+    .hotel-plan-amount { grid-column: 2; }
+    .hotel-saved-card { grid-template-columns: 20px 25px minmax(0, 1fr); }
+    .hotel-card-expiry { grid-column: 3; }
+    .hotel-payment-modal-card { padding: 24px 18px; border-radius: 17px; }
+}

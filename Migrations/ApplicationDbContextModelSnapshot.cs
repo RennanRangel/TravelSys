@@ -154,6 +154,43 @@ namespace ProjetoHotelAviao.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("ProjetoHotelAviao.Models.AdminTask", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AssignedTo")
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Description")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Priority")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("AdminTasks");
+                });
+
             modelBuilder.Entity("ProjetoHotelAviao.Models.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -162,11 +199,17 @@ namespace ProjetoHotelAviao.Migrations
                     b.Property<int>("AccessFailedCount")
                         .HasColumnType("int");
 
+                    b.Property<string>("Address")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("longtext");
 
                     b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DateOfBirth")
                         .HasColumnType("datetime(6)");
 
                     b.Property<string>("Email")
@@ -211,6 +254,12 @@ namespace ProjetoHotelAviao.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<string>("ProfilePicture")
+                        .HasColumnType("longtext");
+
+                    b.Property<int>("Role")
+                        .HasColumnType("int");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("longtext");
 
@@ -231,6 +280,8 @@ namespace ProjetoHotelAviao.Migrations
                         .HasDatabaseName("UserNameIndex");
 
                     b.ToTable("AspNetUsers", (string)null);
+
+                    b.UseTptMappingStrategy();
                 });
 
             modelBuilder.Entity("ProjetoHotelAviao.Models.Booking", b =>
@@ -244,11 +295,17 @@ namespace ProjetoHotelAviao.Migrations
                     b.Property<DateTime>("BookingDate")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("FlightClass")
+                        .HasColumnType("longtext");
+
                     b.Property<int>("FlightId")
                         .HasColumnType("int");
 
                     b.Property<string>("Gate")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("IsRoundTrip")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("PaymentType")
                         .IsRequired()
@@ -304,6 +361,9 @@ namespace ProjetoHotelAviao.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<decimal?>("BusinessPrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("Departure")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -312,12 +372,27 @@ namespace ProjetoHotelAviao.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<decimal?>("EconomyPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("FirstClassPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("FlightClasses")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Frequency")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("From")
                         .IsRequired()
                         .HasColumnType("longtext");
 
                     b.Property<string>("GalleryImages")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("IsAccessible")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Logo")
                         .IsRequired()
@@ -338,8 +413,15 @@ namespace ProjetoHotelAviao.Migrations
                     b.Property<int>("Reviews")
                         .HasColumnType("int");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<string>("Stops")
                         .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Terminal")
                         .HasColumnType("longtext");
 
                     b.Property<string>("To")
@@ -365,8 +447,23 @@ namespace ProjetoHotelAviao.Migrations
                     b.Property<string>("Amenities")
                         .HasColumnType("longtext");
 
+                    b.Property<string>("BookingMode")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("CheckIn")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("CheckOut")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("longtext");
+
                     b.Property<string>("GalleryImages")
                         .HasColumnType("longtext");
+
+                    b.Property<bool>("IsAccessible")
+                        .HasColumnType("tinyint(1)");
 
                     b.Property<string>("Location")
                         .IsRequired()
@@ -391,13 +488,26 @@ namespace ProjetoHotelAviao.Migrations
                     b.Property<decimal>("Rating")
                         .HasColumnType("decimal(3,2)");
 
+                    b.Property<string>("ReceptionMode")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("Region")
+                        .HasColumnType("longtext");
+
                     b.Property<int>("Reviews")
                         .HasColumnType("int");
 
-                    b.Property<int>("Stars")
+                    b.Property<int?>("Stars")
                         .HasColumnType("int");
 
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<string>("Type")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("ZipCode")
                         .HasColumnType("longtext");
 
                     b.HasKey("Id");
@@ -472,15 +582,7 @@ namespace ProjetoHotelAviao.Migrations
 
                     MySqlPropertyBuilderExtensions.UseMySqlIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("CVC")
-                        .IsRequired()
-                        .HasColumnType("longtext");
-
                     b.Property<string>("CardHolderName")
-                        .IsRequired()
-                        .HasColumnType("longtext");
-
-                    b.Property<string>("CardNumber")
                         .IsRequired()
                         .HasColumnType("longtext");
 
@@ -496,6 +598,11 @@ namespace ProjetoHotelAviao.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("LastFourDigits")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("varchar(4)");
+
                     b.Property<string>("UserId")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -503,6 +610,13 @@ namespace ProjetoHotelAviao.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("UserCards");
+                });
+
+            modelBuilder.Entity("ProjetoHotelAviao.Models.Administrator", b =>
+                {
+                    b.HasBaseType("ProjetoHotelAviao.Models.ApplicationUser");
+
+                    b.ToTable("Administrators", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
@@ -576,6 +690,15 @@ namespace ProjetoHotelAviao.Migrations
                         .IsRequired();
 
                     b.Navigation("Hotel");
+                });
+
+            modelBuilder.Entity("ProjetoHotelAviao.Models.Administrator", b =>
+                {
+                    b.HasOne("ProjetoHotelAviao.Models.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("ProjetoHotelAviao.Models.Administrator", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Identity;
+﻿using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using ProjetoHotelAviao.Models;
 
@@ -130,6 +130,8 @@ public static class DbInitializer
                 ("TripType", "LONGTEXT NULL"), ("FlightClasses", "LONGTEXT NULL"), 
                 ("Status", "VARCHAR(50) DEFAULT 'publicada'"), ("Logo", "LONGTEXT NULL"), 
                 ("Terminal", "LONGTEXT NULL"), ("Frequency", "LONGTEXT NULL"), 
+                ("ScheduleStartDate", "DATETIME(6) NULL"), ("OperatingDayOfWeek", "INT NULL"),
+                ("SeatCapacity", "INT NOT NULL DEFAULT 0"), ("PetCapacity", "INT NOT NULL DEFAULT 0"),
                 ("IsAccessible", "TINYINT(1) DEFAULT 0"),
                 ("EconomyPrice", "DECIMAL(18,2) NULL"), ("BusinessPrice", "DECIMAL(18,2) NULL"), 
                 ("FirstClassPrice", "DECIMAL(18,2) NULL")
@@ -140,7 +142,9 @@ public static class DbInitializer
                 ("Gate", "LONGTEXT NULL"), ("Seat", "LONGTEXT NULL"), 
                 ("TicketNumber", "LONGTEXT NULL"), ("UserName", "LONGTEXT NULL"), 
                 ("PaymentType", "LONGTEXT NULL"), ("Status", "LONGTEXT NULL"), 
-                ("FlightClass", "LONGTEXT NULL"), ("IsRoundTrip", "TINYINT(1) NOT NULL DEFAULT 0") 
+                ("FlightClass", "LONGTEXT NULL"), ("IsRoundTrip", "TINYINT(1) NOT NULL DEFAULT 0"),
+                ("PassengerCount", "INT NOT NULL DEFAULT 1"), ("PetCount", "INT NOT NULL DEFAULT 0"),
+                ("TravelDate", "DATETIME(6) NULL"), ("ReturnTravelDate", "DATETIME(6) NULL")
             };
             foreach (var col in bookingCols) await EnsureColumn(conn, "Bookings", col.Name, col.Type);
 

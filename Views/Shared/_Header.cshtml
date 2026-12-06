@@ -4,19 +4,158 @@
     bool isJadooStyle = (controller == "home" && action == "index") ||
                         (controller == "hotels" && action == "index") ||
                         (controller == "flights" && action == "index");
+    bool isAccountHeaderPage = controller == "account" && action == "index";
+    bool isFlightHeaderPage = controller == "flights" && (action == "listing" || action == "details" || action == "booking" || action == "payment" || action == "ticket");
+    bool isHotelHeaderPage = controller == "hotels" && (action == "listing" || action == "details" || action == "booking" || action == "payment" || action == "ticket");
     bool isAuthenticated = User.Identity?.IsAuthenticated == true;
+    var hotelGuestCount = (ViewData["Guests"] as int?) ?? 1;
 }
 
-@if (isJadooStyle)
+@if (isHotelHeaderPage)
+{
+    <header class="flight-listing-header hotel-listing-header">
+        <div class="flight-listing-header-top">
+            <a class="flight-listing-logo" asp-controller="Home" asp-action="Index" aria-label="Travel - início">
+                <span>Travel</span><i class="fas fa-plane-departure flight-listing-logo-mark"></i>
+            </a>
+            <nav class="flight-listing-nav" aria-label="Navegação principal">
+                <a href="/Flights" class="flight-listing-nav-link"><i class="fas fa-globe-americas"></i><span>Voos</span></a>
+                <a href="/Hotels" class="flight-listing-nav-link active" aria-current="page"><i class="fas fa-hotel"></i><span>Hospedagens</span></a>
+            </nav>
+            <div class="flight-listing-account">
+                @if (isAuthenticated)
+                {
+                    <a class="flight-listing-trips" asp-controller="Account" asp-action="Index" asp-route-tab="bookings">Minhas viagens</a>
+                    <div class="user-dropdown flight-listing-account-control">
+                        <a class="flight-listing-profile-link" asp-controller="Account" asp-action="Index" aria-label="Abrir minha conta" title="Minha conta"><i class="far fa-user-circle"></i></a>
+                        <button class="flight-listing-menu-button" id="userDropdownBtnHotel" type="button" aria-label="Abrir menu da conta" aria-expanded="false"><i class="fas fa-bars"></i></button>
+                        <partial name="_AccountHeaderMenu" model='@("userDropdownMenuHotel")' />
+                    </div>
+                }
+                else
+                {
+                    <a class="flight-listing-trips" href="/Account/Login">Entrar</a>
+                    <a class="flight-listing-account-btn" href="/Account/Signup" aria-label="Criar conta"><i class="far fa-user-circle"></i><i class="fas fa-bars"></i></a>
+                }
+            </div>
+        </div>
+        @if (action == "listing")
+        {
+        <div class="flight-listing-search-row hotel-listing-search-row" id="hotelListingSearchRow">
+            <div class="listing-search-bar">
+                <form asp-controller="Hotels" asp-action="Listing" method="get" class="listing-search-form hotel-listing-search-form" id="hotelListingSearchForm">
+                    <div class="search-field search-route-field" data-search-field>
+                        <label class="search-label" for="hotelListingLocation">Onde</label>
+                        <input id="hotelListingLocation" type="text" name="location" value="@ViewData["CurrentLocation"]" placeholder="Buscar destinos" list="hotel-location-list" autocomplete="off">
+                        <datalist id="hotel-location-list">@if (ViewData["AvailableLocations"] is List<string> hotelLocations){foreach (var hotelLocation in hotelLocations){<option value="@hotelLocation"></option>}}</datalist>
+                    </div>
+                    <div class="search-divider"></div>
+                    <div class="search-field search-date-field" data-search-field>
+                        <label class="search-label" for="hotelDatesDisplay">Quando</label>
+                        <button type="button" class="hotel-search-display" id="hotelDatesDisplay" aria-haspopup="dialog" aria-controls="hotelDatesPicker" aria-expanded="false">Insira as datas</button>
+                        <input type="hidden" name="checkIn" id="hotelCheckIn" value="@ViewData["CheckIn"]">
+                        <input type="hidden" name="checkOut" id="hotelCheckOut" value="@ViewData["CheckOut"]">
+                        <div class="flight-date-picker hotel-date-picker" id="hotelDatesPicker" role="dialog" aria-label="Escolha as datas da hospedagem" hidden>
+                            <div class="calendar-toolbar">
+                                <button type="button" class="calendar-nav" id="hotelCalendarPrevious" aria-label="Meses anteriores"><i class="fas fa-chevron-left"></i></button>
+                                <button type="button" class="calendar-nav" id="hotelCalendarNext" aria-label="Próximos meses"><i class="fas fa-chevron-right"></i></button>
+                            </div>
+                            <div class="calendar-months" id="hotelCalendarMonths"></div>
+                            <div class="date-picker-footer">
+                                <button type="button" class="date-clear-button" id="hotelDatesClear">Limpar datas</button>
+                                <button type="button" class="date-done-button" id="hotelDatesDone">Concluído</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="search-divider"></div>
+                    <div class="search-field search-passenger-field" data-search-field>
+                        <label class="search-label" for="hotelGuestsDisplay">Quem</label>
+                        <button type="button" class="hotel-search-display" id="hotelGuestsDisplay" aria-haspopup="dialog" aria-controls="hotelGuestsPicker" aria-expanded="false">@hotelGuestCount @(hotelGuestCount == 1 ? "hóspede" : "hóspedes")</button>
+                        <input type="hidden" name="guests" id="hotelGuestsValue" value="@hotelGuestCount">
+                        <div class="flight-passenger-picker hotel-guests-picker" id="hotelGuestsPicker" role="dialog" aria-label="Selecione os hóspedes" hidden>
+                            <div class="passenger-row passenger-row-last">
+                                <div class="passenger-label"><strong>Hóspedes</strong><span>Adultos e crianças</span></div>
+                                <div class="passenger-counter"><button type="button" data-hotel-guest-change="-1" aria-label="Remover hóspede">−</button><span id="hotelGuestsCount">@hotelGuestCount</span><button type="button" data-hotel-guest-change="1" aria-label="Adicionar hóspede">+</button></div>
+                            </div>
+                            <button type="button" class="passenger-done-button" id="hotelGuestsDone">Concluído</button>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn-search-listing" aria-label="Buscar hospedagens"><i class="fas fa-search"></i><span>Buscar</span></button>
+                </form>
+            </div>
+        </div>
+        }
+    </header>
+}
+else if (isFlightHeaderPage)
+{
+    <header class="flight-listing-header @(action == "details" || action == "booking" || action == "payment" || action == "ticket" ? "flight-details-listing-header" : "")">
+        <div class="flight-listing-header-top">
+            <a class="flight-listing-logo" asp-controller="Home" asp-action="Index" aria-label="Travel - início">
+                <span>Travel</span><i class="fas fa-plane-departure flight-listing-logo-mark"></i>
+            </a>
+
+            <nav class="flight-listing-nav" aria-label="Navegação principal">
+                <a href="/Flights" class="flight-listing-nav-link active" aria-current="page"><i class="fas fa-globe-americas"></i><span>Voos</span></a>
+                <a href="/Hotels" class="flight-listing-nav-link"><i class="fas fa-hotel"></i><span>Hospedagens</span></a>
+            </nav>
+
+            <div class="flight-listing-account">
+                @if (isAuthenticated)
+                {
+                    <a class="flight-listing-trips" asp-controller="Account" asp-action="Index" asp-route-tab="bookings">Minhas viagens</a>
+                    <div class="user-dropdown flight-listing-account-control">
+                        <a class="flight-listing-profile-link" asp-controller="Account" asp-action="Index" aria-label="Abrir minha conta" title="Minha conta"><i class="far fa-user-circle"></i></a>
+                        <button class="flight-listing-menu-button" id="userDropdownBtnFlight" type="button" aria-label="Abrir menu da conta" aria-expanded="false"><i class="fas fa-bars"></i></button>
+                        <partial name="_AccountHeaderMenu" model='@("userDropdownMenuFlight")' />
+                    </div>
+                }
+                else
+                {
+                    <a class="flight-listing-trips" href="/Account/Login">Entrar</a>
+                    <a class="flight-listing-account-btn" href="/Account/Signup" aria-label="Criar conta"><i class="far fa-user-circle"></i><i class="fas fa-bars"></i></a>
+                }
+            </div>
+        </div>
+
+        @if (action == "listing") {
+            <partial name="_FlightListingSearch" />
+        }
+
+    </header>
+}
+else if (isAccountHeaderPage)
+{
+    <header class="flight-listing-header flight-details-listing-header account-standard-header">
+        <div class="flight-listing-header-top">
+            <a class="flight-listing-logo" asp-controller="Home" asp-action="Index" aria-label="Travel - início">
+                <span>Travel</span><i class="fas fa-plane-departure flight-listing-logo-mark"></i>
+            </a>
+            <nav class="flight-listing-nav" aria-label="Navegação principal">
+                <a asp-controller="Flights" asp-action="Listing" class="flight-listing-nav-link"><i class="fas fa-globe-americas" aria-hidden="true"></i><span>Voos</span></a>
+                <a asp-controller="Hotels" asp-action="Listing" class="flight-listing-nav-link"><i class="fas fa-hotel" aria-hidden="true"></i><span>Hospedagens</span></a>
+            </nav>
+            <div class="flight-listing-account">
+                <a class="flight-listing-trips" asp-controller="Account" asp-action="Index" asp-route-tab="bookings">Minhas viagens</a>
+                <div class="user-dropdown flight-listing-account-control">
+                    <a class="flight-listing-profile-link is-current" asp-controller="Account" asp-action="Index" aria-label="Minha conta" aria-current="page" title="Minha conta"><i class="far fa-user-circle" aria-hidden="true"></i></a>
+                    <button class="flight-listing-menu-button" id="userDropdownBtnAccount" type="button" aria-label="Abrir menu da conta" aria-expanded="false"><i class="fas fa-bars" aria-hidden="true"></i></button>
+                    <partial name="_AccountHeaderMenu" model='@("userDropdownMenuAccount")' />
+                </div>
+            </div>
+        </div>
+    </header>
+}
+else if (isJadooStyle)
 {
     <header class="header header-jadoo">
         <div class="header-container">
-            <!-- 1. Left: Travel Logo -->
+            
             <a class="logo logo-jadoo" asp-area="" asp-controller="Home" asp-action="Index">
                 <span class="logo-text">Travel</span><i class="fas fa-plane-departure logo-plane-icon"></i>
             </a>
 
-            <!-- 2. Right: Navigation and Actions -->
+            
             <div class="header-right">
                 <nav class="nav-links-jadoo">
                     <a href="/#destinations" class="nav-link-jadoo">Destinos</a>
@@ -29,29 +168,12 @@
                     @if (isAuthenticated)
                     {
                         <div class="user-dropdown">
+                            <a class="user-dropdown-profile-link" asp-controller="Account" asp-action="Index" aria-label="Abrir minha conta" title="Minha conta"><i class="fas fa-user-circle" aria-hidden="true"></i></a>
                             <button class="user-dropdown-btn" id="userDropdownBtnJadoo">
-                                <i class="fas fa-user-circle"></i>
-                                <span>@User.Identity.Name</span>
+                                <span>@User.Identity?.Name</span>
                                 <i class="fas fa-chevron-down dropdown-arrow"></i>
                             </button>
-                            <div class="user-dropdown-menu" id="userDropdownMenuJadoo">
-                                <div class="dropdown-header">
-                                    <i class="fas fa-user-circle dropdown-avatar"></i>
-                                    <div>
-                                        <p class="dropdown-name">@User.Identity.Name</p>
-                                        <p class="dropdown-role">Viajante</p>
-                                    </div>
-                                </div>
-                                <hr class="dropdown-divider">
-                                <a href="/Admin" class="dropdown-item"><i class="fas fa-tachometer-alt"></i> Minhas Reservas</a>
-                                <a href="#" class="dropdown-item"><i class="fas fa-cog"></i> Configurações</a>
-                                <hr class="dropdown-divider">
-                                <form asp-controller="Account" asp-action="Logout" method="post">
-                                    <button type="submit" class="dropdown-item dropdown-logout">
-                                        <i class="fas fa-sign-out-alt"></i> Sair
-                                    </button>
-                                </form>
-                            </div>
+                            <partial name="_AccountHeaderMenu" model='@("userDropdownMenuJadoo")' />
                         </div>
                     }
                     else
@@ -73,45 +195,28 @@ else
 {
     <header class="header">
         <div class="header-container">
-            <!-- 1. Esquerda: Navegação -->
+            
             <nav class="nav-links">
                 <a href="/Flights" class="nav-link @(controller == "flights" ? "active" : "")"><i class="fas fa-plane"></i> Voos</a>
                 <a href="/Hotels" class="nav-link @(controller == "hotels" ? "active" : "")"><i class="fas fa-hotel"></i> Hotéis</a>
             </nav>
 
-            <!-- 2. Centro: Logo -->
+            
             <a class="logo" asp-area="" asp-controller="Home" asp-action="Index">
                 <div class="logo-text">Travel <i class="fas fa-plane-departure"></i></div>
             </a>
 
-            <!-- 3. Direita: Ações -->
+            
             <div class="header-actions">
                 @if (isAuthenticated)
                 {
                     <div class="user-dropdown">
+                        <a class="user-dropdown-profile-link" asp-controller="Account" asp-action="Index" aria-label="Abrir minha conta" title="Minha conta"><i class="fas fa-user-circle" aria-hidden="true"></i></a>
                         <button class="user-dropdown-btn" id="userDropdownBtn">
-                            <i class="fas fa-user-circle"></i>
                             <span>@User.Identity?.Name</span>
                             <i class="fas fa-chevron-down dropdown-arrow"></i>
                         </button>
-                        <div class="user-dropdown-menu" id="userDropdownMenu">
-                            <div class="dropdown-header">
-                                <i class="fas fa-user-circle dropdown-avatar"></i>
-                                <div>
-                                    <p class="dropdown-name">@User.Identity?.Name</p>
-                                    <p class="dropdown-role">Viajante</p>
-                                </div>
-                            </div>
-                            <hr class="dropdown-divider">
-                            <a href="/Admin" class="dropdown-item"><i class="fas fa-tachometer-alt"></i> Minhas Reservas</a>
-                            <a href="#" class="dropdown-item"><i class="fas fa-cog"></i> Configurações</a>
-                            <hr class="dropdown-divider">
-                            <form asp-controller="Account" asp-action="Logout" method="post">
-                                <button type="submit" class="dropdown-item dropdown-logout">
-                                    <i class="fas fa-sign-out-alt"></i> Sair
-                                </button>
-                            </form>
-                        </div>
+                        <partial name="_AccountHeaderMenu" model='@("userDropdownMenu")' />
                     </div>
                 }
                 else

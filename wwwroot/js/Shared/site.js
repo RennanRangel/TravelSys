@@ -1,6 +1,4 @@
-document.addEventListener("DOMContentLoaded", function () {
-
-  // Função genérica para inicializar um dropdown
+﻿document.addEventListener("DOMContentLoaded", function () {
   function initDropdown(btnId, menuId, wrapperId) {
     const btn = document.getElementById(btnId);
     const menu = document.getElementById(menuId);
@@ -9,19 +7,19 @@ document.addEventListener("DOMContentLoaded", function () {
 
     btn.addEventListener("click", function (e) {
       e.stopPropagation();
-      wrapper.classList.toggle("open");
+      const isOpen = wrapper.classList.toggle("open");
+      btn.setAttribute("aria-expanded", String(isOpen));
     });
   }
-
-  // Inicializa os dois dropdowns (home/jadoo e hotéis/voos)
   initDropdown("userDropdownBtnJadoo", "userDropdownMenuJadoo");
   initDropdown("userDropdownBtn", "userDropdownMenu");
-
-  // Fecha qualquer dropdown ao clicar fora
+  initDropdown("userDropdownBtnFlight", "userDropdownMenuFlight");
+  initDropdown("userDropdownBtnHotel", "userDropdownMenuHotel");
+  initDropdown("userDropdownBtnAccount", "userDropdownMenuAccount");
   document.addEventListener("click", function () {
     document.querySelectorAll(".user-dropdown.open").forEach(function (el) {
       el.classList.remove("open");
+      el.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
     });
   });
-
 });

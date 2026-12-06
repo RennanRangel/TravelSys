@@ -1,8 +1,22 @@
-@model ProjetoHotelAviao.Models.PaginatedList<ProjetoHotelAviao.Models.Flight>
+﻿@model ProjetoHotelAviao.Models.PaginatedList<ProjetoHotelAviao.Models.Flight>
 @using System.Linq
 @{
     ViewData["Title"] = "Voos - Travel";
     var currentSort = ViewData["CurrentSort"] as string ?? "cheapest";
+    var searchRoute = ViewData["SearchRoute"] as string;
+    var recentBookings = ViewData["RecentFlightBookings"] as List<ProjetoHotelAviao.Models.Booking> ?? new List<ProjetoHotelAviao.Models.Booking>();
+    var recommendedFlights = ViewData["RecommendedFlights"] as List<ProjetoHotelAviao.Models.Flight> ?? new List<ProjetoHotelAviao.Models.Flight>();
+    var economicalFlights = ViewData["EconomicalFlights"] as List<ProjetoHotelAviao.Models.Flight> ?? new List<ProjetoHotelAviao.Models.Flight>();
+    var roundTripFlights = ViewData["RoundTripFlights"] as List<ProjetoHotelAviao.Models.Flight> ?? new List<ProjetoHotelAviao.Models.Flight>();
+    var availableFlightTripTypes = ViewData["AvailableFlightTripTypes"] as Dictionary<string, int> ?? new Dictionary<string, int>();
+    var searchAdults = (int?)ViewData["PassengerAdults"] ?? 1;
+    var searchChildren = (int?)ViewData["PassengerChildren"] ?? 0;
+    var searchInfants = (int?)ViewData["PassengerInfants"] ?? 0;
+    var searchPets = (int?)ViewData["PassengerPets"] ?? 0;
+    var searchDepartureDate = ViewData["SelectedDepartureDate"] is DateTime departure ? departure.ToString("yyyy-MM-dd") : "";
+    var searchReturnDate = ViewData["SelectedReturnDate"] is DateTime returning ? returning.ToString("yyyy-MM-dd") : "";
+    var searchTravelerCount = (int)searchAdults + (int)searchChildren + (int)searchInfants;
+    var searchPriceMultiplier = string.IsNullOrEmpty(searchReturnDate) ? 1 : 2;
 }
 
 @section Styles {
@@ -11,48 +25,15 @@
 
 <div class="listing-page">
 
-    <!-- Category Tabs Bar -->
-    <div class="category-tabs-bar">
-        <div class="category-tabs-scroll">
-            <a href="#" onclick="applySort('cheapest'); return false;" class="cat-tab @(currentSort == "cheapest" ? "active" : "")">
-                <i class="fas fa-tag"></i>
-                <span>Mais Baratos</span>
-            </a>
-            <a href="#" onclick="applySort('best'); return false;" class="cat-tab @(currentSort == "best" ? "active" : "")">
-                <i class="fas fa-star"></i>
-                <span>Melhor Opção</span>
-            </a>
-            <a href="#" onclick="applySort('quickest'); return false;" class="cat-tab @(currentSort == "quickest" ? "active" : "")">
-                <i class="fas fa-bolt"></i>
-                <span>Mais Rápidos</span>
-            </a>
-            <a href="#" class="cat-tab">
-                <i class="fas fa-exchange-alt"></i>
-                <span>Ida e Volta</span>
-            </a>
-            <a href="#" class="cat-tab">
-                <i class="fas fa-plane"></i>
-                <span>Só Ida</span>
-            </a>
-        </div>
-        <div class="filter-pills">
-            <button class="filter-pill" id="btnToggleFilters">
-                <i class="fas fa-sliders-h"></i> Filtros
-            </button>
-            <div class="price-display-toggle">
-                <span>Exibir preço total</span>
-                <label class="toggle-switch">
-                    <input type="checkbox" id="totalPriceToggle">
-                    <span class="toggle-slider"></span>
-                </label>
-            </div>
-        </div>
-    </div>
+    @if (TempData["Error"] is string searchError)
+    {
+        <div class="alert alert-warning m-3" role="alert">@searchError</div>
+    }
 
-    <!-- Main Layout -->
+    
     <div class="listing-layout">
 
-        <!-- Sidebar Filters -->
+        
         <aside class="listing-sidebar" id="listingSidebar">
             <h3 class="sidebar-title">Filtros</h3>
             <form asp-action="Listing" method="get" id="filterForm">
@@ -62,7 +43,7 @@
                 }
                 <input type="hidden" name="sortOrder" id="sortOrderInput" value="@currentSort" />
 
-                <!-- Preço -->
+                
                 <div class="filter-section">
                     <div class="filter-header">
                         <h4>Preço</h4>
@@ -80,7 +61,7 @@
                     </div>
                 </div>
 
-                <!-- Horário de Partida -->
+                
                 <div class="filter-section">
                     <div class="filter-header">
                         <h4>Horário de Partida</h4>
@@ -98,7 +79,7 @@
                     </div>
                 </div>
 
-                <!-- Companhias Aéreas -->
+                
                 <div class="filter-section">
                     <div class="filter-header">
                         <h4>Companhias Aéreas</h4>
@@ -127,7 +108,7 @@
                     </div>
                 </div>
 
-                <!-- Tipo de Viagem -->
+                
                 <div class="filter-section">
                     <div class="filter-header">
                         <h4>Tipo de Viagem</h4>
@@ -137,18 +118,26 @@
                         @{
                             var selectedTripTypes = ViewData["SelectedTripTypes"] as string[] ?? new string[0];
                         }
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="tripType" value="Round trip" @(selectedTripTypes.Contains("Round trip") ? "checked" : "")>
-                            <span>Ida e Volta</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="tripType" value="One Way" @(selectedTripTypes.Contains("One Way") ? "checked" : "")>
-                            <span>Só Ida</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="tripType" value="Multi-City" @(selectedTripTypes.Contains("Multi-City") ? "checked" : "")>
-                            <span>Multi-destino</span>
-                        </label>
+                        @foreach (var tripTypeValue in new[] { "Round trip", "One Way", "Multi-City" })
+                        {
+                            if (availableFlightTripTypes.TryGetValue(tripTypeValue, out var flightTypeCount))
+                            {
+                                var tripTypeLabel = tripTypeValue switch
+                                {
+                                    "Round trip" => "Ida e volta",
+                                    "One Way" => "Só ida",
+                                    _ => "Multi-destino"
+                                };
+                                <label class="checkbox-option">
+                                    <input type="checkbox" name="tripType" value="@tripTypeValue" @(selectedTripTypes.Contains(tripTypeValue) ? "checked" : "")>
+                                    <span>@tripTypeLabel · @flightTypeCount</span>
+                                </label>
+                            }
+                        }
+                        @if (availableFlightTripTypes.Count == 0)
+                        {
+                            <p class="filter-empty-message">Nenhum tipo disponível para esses critérios.</p>
+                        }
                     </div>
                 </div>
 
@@ -156,82 +145,78 @@
             </form>
         </aside>
 
-        <!-- Main Content -->
+        
         <main class="listing-main">
 
-            <!-- Search Bar -->
-            <div class="listing-search-bar">
-                <form asp-action="Listing" method="get" class="listing-search-form">
-                    <div class="search-field">
-                        <i class="fas fa-exchange-alt"></i>
-                        <input type="text" name="route" value="@ViewData["SearchRoute"]" placeholder="Origem - Destino" list="city-list">
-                        <datalist id="city-list">
-                            @if (ViewData["AvailableCities"] is List<string> cities)
-                            {
-                                foreach (var city in cities)
+            @if (recentBookings.Any())
+            {
+                <section class="recent-flights-section" aria-labelledby="recent-flights-title">
+                    <h2 id="recent-flights-title">Que bom que você voltou!</h2>
+                    <div class="recent-flights-grid">
+                        @foreach (var booking in recentBookings)
+                        {
+                            <a class="recent-flight-card" href="/Flights/Ticket?id=@booking.Id">
+                                @if (!string.IsNullOrEmpty(booking.Flight!.MainImage))
                                 {
-                                    <option value="@city"></option>
+                                    <img class="recent-flight-thumb" src="@booking.Flight.MainImage" alt="" loading="lazy">
                                 }
-                            }
-                        </datalist>
+                                else
+                                {
+                                    <span class="recent-flight-icon"><i class="fas fa-ticket-alt"></i></span>
+                                }
+                                <span class="recent-flight-copy">
+                                    <span class="recent-flight-eyebrow"><i class="fas fa-plane"></i> Viagem reservada · @booking.Flight.Airline</span>
+                                    <strong>Confira sua passagem <span>@booking.Flight.From <i class="fas fa-arrow-right"></i> @booking.Flight.To</span></strong>
+                                    <span>Reserva de @booking.BookingDate.ToString("dd/MM/yyyy")</span>
+                                </span>
+                                <i class="fas fa-arrow-right recent-flight-arrow"></i>
+                            </a>
+                        }
                     </div>
-                    <div class="search-divider"></div>
-                    <div class="search-field">
-                        <i class="fas fa-random"></i>
-                        <select name="tripType" class="search-select">
-                            @{
-                                var selTrips = ViewData["SelectedTripTypes"] as string[] ?? new string[0];
-                            }
-                            <option value="">Qualquer tipo</option>
-                            <option value="Round trip" selected="@(selTrips.Contains("Round trip"))">Ida e Volta</option>
-                            <option value="One Way" selected="@(selTrips.Contains("One Way"))">Só Ida</option>
-                            <option value="Multi-City" selected="@(selTrips.Contains("Multi-City"))">Multi-destino</option>
-                        </select>
+                </section>
+            }
+            else if (Model.Any())
+            {
+                <section class="recent-flights-section" aria-labelledby="recent-flights-title">
+                    <h2 id="recent-flights-title">Que bom que você voltou!</h2>
+                    <div class="recent-flights-grid">
+                        @foreach (var flight in Model.Take(2))
+                        {
+                            <a class="recent-flight-card" href="/Flights/Details/@flight.Id">
+                                @if (!string.IsNullOrEmpty(flight.MainImage))
+                                {
+                                    <img class="recent-flight-thumb" src="@flight.MainImage" alt="" loading="lazy">
+                                }
+                                else
+                                {
+                                    <span class="recent-flight-icon"><i class="fas fa-plane"></i></span>
+                                }
+                                <span class="recent-flight-copy">
+                                    <span class="recent-flight-eyebrow"><i class="fas fa-plane"></i> Voo disponível · @flight.Airline</span>
+                                    <strong>Explore <span>@flight.From <i class="fas fa-arrow-right"></i> @flight.To</span></strong>
+                                    <span>A partir de R$ @flight.Price.ToString("N2")</span>
+                                </span>
+                                <i class="fas fa-arrow-right recent-flight-arrow"></i>
+                            </a>
+                        }
                     </div>
-                    <div class="search-divider"></div>
-                    <div class="search-field">
-                        <i class="fas fa-calendar-alt"></i>
-                        <input type="text" name="dates" placeholder="Datas">
-                    </div>
-                    <div class="search-divider"></div>
-                    <div class="search-field">
-                        <i class="fas fa-user-friends"></i>
-                        <input type="text" name="passengers" placeholder="Passageiros e classe">
-                    </div>
-                    <button type="submit" class="btn-search-listing">
-                        <i class="fas fa-search"></i>
-                    </button>
-                </form>
-            </div>
+                </section>
+            }
 
-            <!-- Results info -->
-            <div class="results-info">
-                <p><span>@Model.Count()</span> voos encontrados</p>
-            </div>
-
-            <!-- Hidden form for sort/filter state -->
-            <form id="filterFormHidden" asp-action="Listing" method="get" style="display:none;">
-                <input type="hidden" name="sortOrder" id="sortOrderInputHidden" value="@currentSort" />
-                @if (ViewData["SearchRoute"] != null) { <input type="hidden" name="route" value="@ViewData["SearchRoute"]" /> }
-                @if (ViewData["MinPrice"] != null) { <input type="hidden" name="minPrice" value="@ViewData["MinPrice"]" /> }
-                @if (ViewData["MaxPrice"] != null) { <input type="hidden" name="maxPrice" value="@ViewData["MaxPrice"]" /> }
-                @foreach (var a in (string[])(ViewData["SelectedAirlines"] ?? new string[0]))
-                {
-                    <input type="hidden" name="airlines" value="@a" />
-                }
-                @foreach (var t in (string[])(ViewData["SelectedTripTypes"] ?? new string[0]))
-                {
-                    <input type="hidden" name="tripType" value="@t" />
-                }
-            </form>
-
-            <!-- Flight Cards -->
-            <div class="flight-cards-list">
+            <section class="flight-section" aria-labelledby="search-flights-title">
+                <div class="flight-section-heading">
+                    <h2 id="search-flights-title">Com base na sua busca@(string.IsNullOrWhiteSpace(searchRoute) ? "" : $" em {searchRoute}") <button type="button" class="carousel-arrow section-title-arrow" data-carousel-target="search-flights" data-direction="1" aria-label="Ver mais voos"><i class="fas fa-arrow-right"></i></button></h2>
+                    <div class="carousel-controls">
+                        <button type="button" class="carousel-arrow" data-carousel-target="search-flights" data-direction="-1" aria-label="Voos anteriores"><i class="fas fa-chevron-left"></i></button>
+                        <button type="button" class="carousel-arrow" data-carousel-target="search-flights" data-direction="1" aria-label="Próximos voos"><i class="fas fa-chevron-right"></i></button>
+                    </div>
+                </div>
+                <div class="flight-cards-list flight-carousel-track" id="search-flights">
                 @if (!Model.Any())
                 {
                     <div class="no-results">
                         <i class="fas fa-plane fa-3x"></i>
-                        <p>Nenhum voo encontrado para "@ViewData["SearchRoute"]".</p>
+                        <p>Nenhum voo encontrado para @(string.IsNullOrWhiteSpace(searchRoute) ? "os filtros selecionados" : searchRoute).</p>
                         <a href="/Flights" class="btn-back">Voltar para Voos</a>
                     </div>
                 }
@@ -240,23 +225,28 @@
                 @foreach (var flight in Model)
                 {
                     var cid = $"card-{cardIndex}";
-                    <div class="flight-card" id="@cid">
-                        <!-- Logo + Companhia -->
-                        <div class="flight-card-airline">
-                            @if (!string.IsNullOrEmpty(flight.Logo))
+                    <article class="flight-card" id="@cid">
+                        
+                        <div class="flight-card-cover">
+                            @if (!string.IsNullOrEmpty(flight.MainImage))
                             {
-                                <img src="@flight.Logo" alt="@flight.Airline" class="airline-logo">
+                                <img src="@flight.MainImage" alt="Aeronave da companhia @flight.Airline" loading="lazy">
                             }
                             else
                             {
-                                <div class="airline-logo-placeholder"><i class="fas fa-plane"></i></div>
+                                <div class="flight-cover-placeholder"><i class="fas fa-plane"></i></div>
                             }
-                            <span class="airline-name">@flight.Airline</span>
+                            <a class="flight-card-image-link" asp-controller="Flights" asp-action="Details" asp-route-id="@flight.Id" asp-route-volta="@(flight.TripType == "Round trip" && !string.IsNullOrEmpty(searchReturnDate))" asp-route-adults="@searchAdults" asp-route-children="@searchChildren" asp-route-infants="@searchInfants" asp-route-pets="@searchPets" asp-route-departureDate="@searchDepartureDate" asp-route-returnDate="@searchReturnDate" aria-label="Ver voo de @flight.From para @flight.To"></a>
+                            <span class="flight-airline-chip">@(flight.SeatCapacity <= 0 ? "Disponibilidade a confirmar" : flight.Rating >= 4.5m ? "Preferido dos viajantes" : "Voo disponível")
+                            </span>
+                            <button class="btn-heart-flight" type="button" onclick="event.stopPropagation();" aria-label="Salvar voo" title="Salvar">
+                                <i class="far fa-heart"></i>
+                            </button>
                         </div>
 
-                        <!-- Itinerário -->
+                        
                         <div class="flight-card-body">
-                            <!-- Ida -->
+                            
                             <div class="flight-leg">
                                 <div class="leg-time">
                                     <span class="time-bold">@flight.Departure</span>
@@ -279,7 +269,7 @@
                                 </div>
                             </div>
 
-                            <!-- Volta (se aplicável) -->
+                            
                             @if (flight.TripType == "Round trip")
                             {
                                 <div class="flight-leg flight-leg-return">
@@ -306,28 +296,87 @@
                             }
                         </div>
 
-                        <!-- Preço + Ações -->
+                        
                         <div class="flight-card-actions">
                             <div class="price-block">
-                                <span class="price-hint">a partir de</span>
                                 <span class="price-value">R$ @flight.Price.ToString("N2")</span>
-                                <span class="price-person">por pessoa</span>
+                                <span class="price-person">por pessoa · @flight.TripType</span>
                             </div>
                             <div class="action-buttons">
-                                <button class="btn-heart-flight" onclick="event.stopPropagation();" title="Salvar">
-                                    <i class="far fa-heart"></i>
-                                </button>
-                                <a href="/Flights/Details/@flight.Id?ida=true&volta=false" class="btn-view-flight">
-                                    Ver Voo
+                                <a asp-controller="Flights" asp-action="Details" asp-route-id="@flight.Id" asp-route-volta="@(flight.TripType == "Round trip" && !string.IsNullOrEmpty(searchReturnDate))" asp-route-adults="@searchAdults" asp-route-children="@searchChildren" asp-route-infants="@searchInfants" asp-route-pets="@searchPets" asp-route-departureDate="@searchDepartureDate" asp-route-returnDate="@searchReturnDate" class="btn-view-flight">
+                                    Ver voo <i class="fas fa-arrow-right"></i>
                                 </a>
                             </div>
                         </div>
-                    </div>
+                        <div class="flight-card-caption">
+                            <a class="flight-card-title" asp-controller="Flights" asp-action="Details" asp-route-id="@flight.Id" asp-route-volta="@(flight.TripType == "Round trip" && !string.IsNullOrEmpty(searchReturnDate))" asp-route-adults="@searchAdults" asp-route-children="@searchChildren" asp-route-infants="@searchInfants" asp-route-pets="@searchPets" asp-route-departureDate="@searchDepartureDate" asp-route-returnDate="@searchReturnDate">@flight.Airline · @flight.From <i class="fas fa-arrow-right"></i> @flight.To</a>
+                            <p>@flight.Departure – @flight.Arrival · @flight.Duration</p>
+                            <p>Total para @searchTravelerCount @(searchTravelerCount == 1 ? "passageiro" : "passageiros"): R$ @((flight.Price * searchTravelerCount * searchPriceMultiplier).ToString("N2")) · <i class="fas fa-star"></i> @flight.Rating.ToString("F1")</p>
+                        </div>
+                    </article>
                     cardIndex++;
                 }
-            </div>
+                </div>
+            </section>
 
-            <!-- Pagination -->
+            @if (recommendedFlights.Any())
+            {
+                <section class="flight-section" aria-labelledby="recommended-flights-title">
+                    <div class="flight-section-heading">
+                        <h2 id="recommended-flights-title">Voos mais bem avaliados</h2>
+                        <div class="carousel-controls">
+                            <button type="button" class="carousel-arrow" data-carousel-target="recommended-flights" data-direction="-1" aria-label="Voos anteriores"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" class="carousel-arrow" data-carousel-target="recommended-flights" data-direction="1" aria-label="Próximos voos"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                    <div class="flight-cards-list flight-carousel-track recommended-flight-track" id="recommended-flights">
+                        @foreach (var flight in recommendedFlights)
+                        {
+                            <partial name="_FlightListingCard" model="flight" />
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (economicalFlights.Any())
+            {
+                <section class="flight-section" aria-labelledby="economical-flights-title">
+                    <div class="flight-section-heading">
+                        <h2 id="economical-flights-title">Voos mais econômicos</h2>
+                        <div class="carousel-controls">
+                            <button type="button" class="carousel-arrow" data-carousel-target="economical-flights" data-direction="-1" aria-label="Voos anteriores"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" class="carousel-arrow" data-carousel-target="economical-flights" data-direction="1" aria-label="Próximos voos"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                    <div class="flight-cards-list flight-carousel-track" id="economical-flights">
+                        @foreach (var flight in economicalFlights)
+                        {
+                            <partial name="_FlightListingCard" model="flight" />
+                        }
+                    </div>
+                </section>
+            }
+
+            @if (roundTripFlights.Any())
+            {
+                <section class="flight-section" aria-labelledby="round-trip-flights-title">
+                    <div class="flight-section-heading">
+                        <h2 id="round-trip-flights-title">Opções de ida e volta</h2>
+                        <div class="carousel-controls">
+                            <button type="button" class="carousel-arrow" data-carousel-target="round-trip-flights" data-direction="-1" aria-label="Voos anteriores"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" class="carousel-arrow" data-carousel-target="round-trip-flights" data-direction="1" aria-label="Próximos voos"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                    </div>
+                    <div class="flight-cards-list flight-carousel-track" id="round-trip-flights">
+                        @foreach (var flight in roundTripFlights)
+                        {
+                            <partial name="_FlightListingCard" model="flight" />
+                        }
+                    </div>
+                </section>
+            }
+
+            
             <div class="pagination-container">
                 @{
                     var prevDisabled = !Model.HasPreviousPage ? "disabled" : "";
@@ -361,12 +410,5 @@
 @section Scripts {
     <script src="~/js/Flights/flights-listing.js"></script>
     <script>
-        document.getElementById('btnToggleFilters')?.addEventListener('click', function () {
-            document.getElementById('listingSidebar').classList.toggle('open');
-        });
-        function applySort(sort) {
-            document.getElementById('sortOrderInputHidden').value = sort;
-            document.getElementById('filterFormHidden').submit();
-        }
     </script>
 }

@@ -1,12 +1,14 @@
-@model ProjetoHotelAviao.Models.Booking
+﻿@model ProjetoHotelAviao.Models.Booking
 @{
     ViewData["Title"] = "Confirmation - TravelSys";
     var flight = Model.Flight;
+    var travelerLabel = Model.PassengerCount == 1 ? "passageiro" : "passageiros";
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/Flights/flight-booking.css">
     <link rel="stylesheet" href="~/css/Flights/flight-ticket.css">
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
 }
 
 <div class="main-container">
@@ -28,6 +30,7 @@
         </div>
         <div class="header-right">
             <span class="price">R$ @Model.TotalPrice.ToString("N2")</span>
+            <span class="price-caption">@Model.PassengerCount @travelerLabel@(Model.PetCount > 0 ? $" · {Model.PetCount} animais" : "")</span>
             <div class="actions">
                 <button class="btn-share"><i class="fas fa-share-alt"></i></button>
                 <button class="btn-download">Download</button>
@@ -72,8 +75,8 @@
                 <div class="detail-item">
                     <div class="icon-circle"><i class="far fa-calendar"></i></div>
                     <div class="text">
-                        <label>Date</label>
-                        <span>Wed, Dec 8</span>
+                        <label>Data do voo</label>
+                        <span>@(Model.TravelDate?.ToString("dd/MM/yyyy") ?? "Não informada")@(Model.ReturnTravelDate.HasValue ? $" — volta {Model.ReturnTravelDate:dd/MM/yyyy}" : "")</span>
                     </div>
                 </div>
                 <div class="detail-item">
@@ -159,8 +162,8 @@
                     <div class="detail-item">
                         <div class="icon-circle"><i class="far fa-calendar"></i></div>
                         <div class="text">
-                            <label>Date</label>
-                            <span>Sat, Dec 11</span>
+                            <label>Data do voo</label>
+                            <span>@(Model.TravelDate?.ToString("dd/MM/yyyy") ?? "Não informada")@(Model.ReturnTravelDate.HasValue ? $" — volta {Model.ReturnTravelDate:dd/MM/yyyy}" : "")</span>
                         </div>
                     </div>
                     <div class="detail-item">
@@ -226,5 +229,4 @@
         </div>
     </div>
 </div>
-
 

@@ -35,7 +35,7 @@ public class HotelsController : Controller
 
     [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Listing(string sortOrder, int? pageNumber, int? minPrice, int? maxPrice, int[] rating, string[] amenities, string[] freebies, string location, string propertyType)
+    public async Task<IActionResult> Listing(string sortOrder, int? pageNumber, int? minPrice, int? maxPrice, int[] rating, string[] amenities, string[] freebies, string location, string propertyType, string? checkIn, string? checkOut, int guests = 1)
     {
         ViewData["CurrentSort"] = sortOrder;
         ViewData["MinPrice"] = minPrice;
@@ -45,6 +45,9 @@ public class HotelsController : Controller
         ViewData["SelectedFreebies"] = freebies;
         ViewData["CurrentLocation"] = location;
         ViewData["CurrentType"] = propertyType;
+        ViewData["CheckIn"] = checkIn;
+        ViewData["CheckOut"] = checkOut;
+        ViewData["Guests"] = guests;
         var query = _context.Hotels.AsNoTracking();
 
         if (!string.IsNullOrEmpty(location))
@@ -91,6 +94,17 @@ public class HotelsController : Controller
             .OrderBy(l => l)
             .ToListAsync();
 
+        var matchingHotels = await query.ToListAsync();
+        ViewData["RecommendedHotels"] = matchingHotels
+            .OrderByDescending(h => h.Rating)
+            .ThenByDescending(h => h.Reviews)
+            .Take(12)
+            .ToList();
+        ViewData["AffordableHotels"] = matchingHotels
+            .OrderBy(h => h.Price)
+            .Take(12)
+            .ToList();
+
         query = sortOrder switch
         {
             "price_desc" => query.OrderByDescending(h => h.Price),
@@ -98,34 +112,48 @@ public class HotelsController : Controller
             _ => query.OrderBy(h => h.Price),
         };
 
-        int pageSize = 5;
+        int pageSize = 24;
         var paginatedHotels = await PaginatedList<Hotel>.CreateAsync(query, pageNumber ?? 1, pageSize);
         
         return View("Listing", paginatedHotels);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(int id, DateTime? checkIn, DateTime? checkOut, int guests = 1)
     {
         var hotel = await _context.Hotels.FindAsync(id);
         if (hotel == null) return NotFound();
+        ViewData["CheckIn"] = checkIn?.ToString("yyyy-MM-dd");
+        ViewData["CheckOut"] = checkOut?.ToString("yyyy-MM-dd");
+        ViewData["Guests"] = Math.Max(1, guests);
         return View(hotel);
     }
 
+    [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Booking(int id, string? roomType)
+    public async Task<IActionResult> Booking(int id, string? roomType, DateTime? checkIn, DateTime? checkOut, int guests = 1)
     {
         var hotel = await _context.Hotels.FindAsync(id);
         if (hotel == null) return NotFound();
         ViewBag.RoomType = roomType;
+        ViewData["CheckIn"] = checkIn?.ToString("yyyy-MM-dd");
+        ViewData["CheckOut"] = checkOut?.ToString("yyyy-MM-dd");
+        ViewData["Guests"] = Math.Max(1, guests);
         return View("hotel-booking", hotel);
     }
 
+    [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Payment(int id, string? roomType)
+    public async Task<IActionResult> Payment(int id, string? roomType, DateTime? checkIn, DateTime? checkOut, int guests = 1)
     {
         var hotel = await _context.Hotels.FindAsync(id);
         if (hotel == null) return NotFound();
+
+        if (checkIn.HasValue && checkOut.HasValue && checkOut.Value.Date <= checkIn.Value.Date)
+        {
+            TempData["Error"] = "A data de saída precisa ser posterior à data de entrada.";
+            return RedirectToAction(nameof(Booking), new { id, roomType, checkIn = checkIn.Value.ToString("yyyy-MM-dd"), guests });
+        }
        
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         ViewBag.UserCards = await _context.UserCards
@@ -133,26 +161,50 @@ public class HotelsController : Controller
             .ToListAsync();
 
         ViewBag.RoomType = roomType;
+        ViewData["CheckIn"] = checkIn?.ToString("yyyy-MM-dd");
+        ViewData["CheckOut"] = checkOut?.ToString("yyyy-MM-dd");
+        ViewData["Guests"] = Math.Max(1, guests);
+        ViewData["Nights"] = checkIn.HasValue && checkOut.HasValue
+            ? (checkOut.Value.Date - checkIn.Value.Date).Days
+            : 1;
         return View("hotel-payment", hotel);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CompletePayment(int hotelId, string paymentType, int nights = 1, string? roomType = null)
+    public async Task<IActionResult> CompletePayment(int hotelId, string paymentType, int nights = 1, string? roomType = null, DateTime? checkIn = null, DateTime? checkOut = null, int guests = 1, int? selectedCardId = null)
     {
         var hotel = await _context.Hotels.FindAsync(hotelId);
         if (hotel == null) return NotFound();
 
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (!await _context.UserCards.AnyAsync(c => c.UserId == userId))
+        if (checkIn.HasValue && checkOut.HasValue)
         {
-            TempData["Error"] = "You must add a credit card to complete the reservation.";
-            return RedirectToAction("Payment", new { id = hotelId });
+            nights = (checkOut.Value.Date - checkIn.Value.Date).Days;
+            if (nights < 1)
+            {
+                TempData["Error"] = "A data de saída precisa ser posterior à data de entrada.";
+                return RedirectToAction(nameof(Booking), new { id = hotelId, roomType, checkIn = checkIn.Value.ToString("yyyy-MM-dd"), guests });
+            }
+        }
+        nights = Math.Max(1, nights);
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var hasSavedCard = await _context.UserCards.AnyAsync(c => c.UserId == userId);
+        if (!hasSavedCard)
+        {
+            TempData["Error"] = "Adicione um cartão para concluir a reserva.";
+            return RedirectToAction("Payment", new { id = hotelId, roomType, checkIn = checkIn?.ToString("yyyy-MM-dd"), checkOut = checkOut?.ToString("yyyy-MM-dd"), guests });
+        }
+
+        if (!selectedCardId.HasValue || !await _context.UserCards.AnyAsync(c => c.Id == selectedCardId.Value && c.UserId == userId))
+        {
+            TempData["Error"] = "Selecione um cartão salvo para concluir a reserva.";
+            return RedirectToAction("Payment", new { id = hotelId, roomType, checkIn = checkIn?.ToString("yyyy-MM-dd"), checkOut = checkOut?.ToString("yyyy-MM-dd"), guests });
         }
 
         var baseFare = hotel.Price * nights;
         var total = baseFare + (baseFare * 0.1m) + 15m;
-        var checkIn = DateTime.Now.AddDays(7);
+        var bookingCheckIn = checkIn?.Date ?? DateTime.Now.AddDays(7).Date;
 
         var booking = new HotelBooking
         {
@@ -161,8 +213,8 @@ public class HotelsController : Controller
             UserName = User.Identity?.Name,
             HotelId = hotelId,
             BookingDate = DateTime.Now,
-            CheckIn = checkIn,
-            CheckOut = checkIn.AddDays(nights),
+            CheckIn = bookingCheckIn,
+            CheckOut = checkOut?.Date ?? bookingCheckIn.AddDays(nights),
             Nights = nights,
             RoomType = roomType ?? "Standard Room",
             PaymentType = paymentType ?? "full",
@@ -178,36 +230,31 @@ public class HotelsController : Controller
         return RedirectToAction("Ticket");
     }
 
+    [Authorize]
     [HttpGet]
     public async Task<IActionResult> Ticket(int? id)
     {
         int ticketId = id ?? (TempData["TicketId"] as int? ?? 0);
         
-        HotelBooking? booking = null;
+        // Segurança: garantir que o ticket pertence ao usuário logado
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userEmail = User.FindFirstValue(ClaimTypes.Email);
 
         if (ticketId > 0)
         {
-            booking = await _context.HotelBookings
+            var booking = await _context.HotelBookings
                 .Include(b => b.Hotel)
-                .FirstOrDefaultAsync(b => b.Id == ticketId);
+                .FirstOrDefaultAsync(b => b.Id == ticketId &&
+                    (b.UserId == userId || b.UserEmail == userEmail));
+
+            if (booking != null)
+                return View("hotel-ticket-booking", booking);
         }
 
-        if (booking == null)
-        {
-            booking = await _context.HotelBookings
-                .Include(b => b.Hotel)
-                .OrderByDescending(b => b.Id)
-                .FirstOrDefaultAsync();
-        }
-
-        if (booking == null)
-        {
-            return NotFound("Nenhuma reserva encontrada no sistema.");
-        }
-
-        return View("hotel-ticket-booking", booking);
+        // Se não encontrou reserva do usuário, redireciona para conta
+        TempData["ErrorMessage"] = "Reserva não encontrada ou sem permissão de acesso.";
+        return RedirectToAction("Index", "Account", new { tab = "bookings" });
     }
-
 
     [HttpGet]
     public IActionResult Create() => View();

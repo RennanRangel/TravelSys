@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
@@ -43,6 +43,12 @@
         </nav>
         
         <div class="admin-sidebar-footer">
+            <a asp-controller="Flights" asp-action="Listing" class="admin-nav-item" title="Voltar à listagem de voos" aria-label="Voltar à listagem de voos">
+                <i class="fas fa-plane"></i> <span>Voos</span>
+            </a>
+            <a asp-controller="Hotels" asp-action="Listing" class="admin-nav-item" title="Voltar à listagem de hospedagens" aria-label="Voltar à listagem de hospedagens">
+                <i class="fas fa-hotel"></i> <span>Hospedagens</span>
+            </a>
             <form asp-controller="Account" asp-action="Logout" method="post" class="admin-logout-form">
                 <button type="submit" class="admin-nav-item w-100 border-0 bg-transparent" title="Sair">
                     <i class="fas fa-sign-out-alt"></i> <span>Sair</span>

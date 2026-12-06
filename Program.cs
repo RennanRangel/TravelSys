@@ -7,28 +7,19 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
 
-builder.Services.AddControllers();
-
 string mySqlConnection = builder.Configuration.GetConnectionString("DefaultDatabase") 
     ?? throw new InvalidOperationException("Connection string 'DefaultDatabase' not found.");
 builder.Services.AddDbContext<ApplicationDbContext>(opt => {
     opt.UseMySql(mySqlConnection, ServerVersion.AutoDetect(mySqlConnection));
 });
-
-// Configure ASP.NET Core Identity with ApplicationUser
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
-    // Password settings
     options.Password.RequireDigit = false;
     options.Password.RequireLowercase = false;
     options.Password.RequireUppercase = false;
     options.Password.RequireNonAlphanumeric = false;
     options.Password.RequiredLength = 6;
-    
-    // User settings
     options.User.RequireUniqueEmail = true;
-    
-    // SignIn settings
     options.SignIn.RequireConfirmedEmail = false;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
@@ -52,29 +43,20 @@ builder.Services.AddSession(options =>
 var app = builder.Build();
 
 app.UseDeveloperExceptionPage();
-/*
-if (!app.Environment.IsDevelopment())
-{
-    app.UseExceptionHandler("/Home/Error");
-    app.UseHsts();
-    app.UseHttpsRedirection();
-}
-*/
 
 app.UseStaticFiles();
 
 app.UseRouting();
 
+// Sessão deve vir ANTES de Authentication para estar disponível no pipeline
+app.UseSession();
+
 app.UseAuthentication();
 app.UseAuthorization();
-
-app.UseSession();
 
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
-
-    // Initialize database and seed data
     using (var scope = app.Services.CreateScope())
     {
         var services = scope.ServiceProvider;

@@ -1,0 +1,21 @@
+@model string
+<div class="user-dropdown-menu header-account-menu" id="@Model">
+    <div class="header-account-menu-profile">
+        <i class="fas fa-user-circle" aria-hidden="true"></i>
+        <div>
+            <p>@User.Identity?.Name</p>
+            <span>@(User.IsInRole("Admin") ? "Administrador" : "Viajante")</span>
+        </div>
+    </div>
+    <hr>
+    @if (User.IsInRole("Admin"))
+    {
+        <a asp-controller="Admin" asp-action="Index" class="header-account-menu-item"><i class="fas fa-gauge-high" aria-hidden="true"></i> Dashboard</a>
+    }
+    <a asp-controller="Account" asp-action="Index" class="header-account-menu-item"><i class="fas fa-user" aria-hidden="true"></i> Minha conta</a>
+    <a asp-controller="Account" asp-action="Index" asp-route-tab="bookings" class="header-account-menu-item"><i class="fas fa-ticket-alt" aria-hidden="true"></i> Minhas viagens</a>
+    <a asp-controller="Account" asp-action="Index" asp-route-tab="payments" class="header-account-menu-item"><i class="far fa-credit-card" aria-hidden="true"></i> Pagamentos</a>
+    <form asp-controller="Account" asp-action="Logout" method="post">
+        <button type="submit" class="header-account-menu-item header-account-menu-logout"><i class="fas fa-sign-out-alt" aria-hidden="true"></i> Sair</button>
+    </form>
+</div>

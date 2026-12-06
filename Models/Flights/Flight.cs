@@ -1,4 +1,4 @@
-using System.ComponentModel.DataAnnotations;
+﻿using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
 namespace ProjetoHotelAviao.Models;
@@ -60,6 +60,10 @@ public class Flight
     public bool IsAccessible { get; set; }
     public string? Terminal { get; set; }
     public string? Frequency { get; set; }
+    public DateTime? ScheduleStartDate { get; set; }
+    public int? OperatingDayOfWeek { get; set; }
+    public int SeatCapacity { get; set; }
+    public int PetCapacity { get; set; }
     public string Status { get; set; } = "publicada";
 
     [NotMapped]

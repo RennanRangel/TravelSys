@@ -1,233 +1,194 @@
 @model ProjetoHotelAviao.Models.Flight
 @{
-    ViewData["Title"] = "Book Flight - TravelSys";
-    
-    // Read selections from query string
+    ViewData["Title"] = "Revise sua reserva - TravelSys";
+
     var isVolta = Context.Request.Query["volta"].FirstOrDefault() == "true";
     var multiplier = isVolta ? 2 : 1;
-    
-    var baseFare = Model.Price * multiplier;
-    var taxes = 20m * multiplier;
-    var serviceFee = 5m * multiplier;
+    var adults = (int?)ViewData["PassengerAdults"] ?? 1;
+    var children = (int?)ViewData["PassengerChildren"] ?? 0;
+    var infants = (int?)ViewData["PassengerInfants"] ?? 0;
+    var pets = (int?)ViewData["PassengerPets"] ?? 0;
+    var travelerCount = adults + children + infants;
+    var selectedDepartureDate = ViewData["SelectedDepartureDate"] as DateTime?;
+    var selectedReturnDate = ViewData["SelectedReturnDate"] as DateTime?;
+    var flightClass = ViewBag.FlightClass as string ?? "Economica";
+    var flightClassLabel = flightClass switch
+    {
+        "Executiva" => "Classe executiva",
+        "Primeira Classe" => "Primeira classe",
+        _ => "Classe econômica"
+    };
+    var perPassengerFare = (decimal?)ViewBag.FlightFare ?? Model.Price;
+    var baseFare = perPassengerFare * multiplier * travelerCount;
+    var taxes = baseFare * 0.10m;
+    var serviceFee = 25m * multiplier * travelerCount;
     var total = baseFare + taxes + serviceFee;
+    var originCode = string.IsNullOrWhiteSpace(Model.From) ? "---" : Model.From[..Math.Min(3, Model.From.Length)].ToUpperInvariant();
+    var destinationCode = string.IsNullOrWhiteSpace(Model.To) ? "---" : Model.To[..Math.Min(3, Model.To.Length)].ToUpperInvariant();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/Flights/flight-booking.css">
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Flights/flight-booking-page.css" asp-append-version="true">
 }
 
-<div class="main-container">
-    <div class="breadcrumbs">
-        <nav>
-            <a href="#">Turkey</a> <i class="fas fa-chevron-right"></i>
-            <a href="#">Istanbul</a> <i class="fas fa-chevron-right"></i>
-            <span>CVK Park Bosphorus Hotel Istanbul</span>
-        </nav>
-    </div>
+<main class="flight-booking-page">
+    <nav class="booking-breadcrumbs" aria-label="Navegação estrutural">
+        <a asp-controller="Flights" asp-action="Listing">Voos</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <span>@Model.From para @Model.To</span>
+    </nav>
 
-    <div class="booking-layout">
-        <div class="booking-content">
-            <div class="flight-header-section">
-                <div class="title-price-row">
-                    <h2>@Model.Airline A380 Airbus</h2>
-                    <span class="price">R$ @baseFare.ToString("N2")</span>
+    <header class="booking-page-heading">
+        <div>
+            <span class="booking-step-label">ETAPA 1 DE 2</span>
+            <h1>Revise sua reserva</h1>
+            <p>Confira os detalhes do voo antes de seguir para o pagamento.</p>
+        </div>
+        <a class="booking-back-link" asp-controller="Flights" asp-action="Details" asp-route-id="@Model.Id"
+           asp-route-volta="@isVolta" asp-route-flightClass="@flightClass" asp-route-adults="@adults"
+           asp-route-children="@children" asp-route-infants="@infants" asp-route-pets="@pets"
+           asp-route-departureDate="@selectedDepartureDate?.ToString("yyyy-MM-dd")"
+           asp-route-returnDate="@selectedReturnDate?.ToString("yyyy-MM-dd")">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar aos detalhes
+        </a>
+    </header>
+
+    <div class="booking-page-layout">
+        <div class="booking-main-column">
+            <section class="booking-itinerary-panel" aria-labelledby="booking-itinerary-title">
+                <div class="booking-panel-heading">
+                    <div>
+                        <span class="booking-panel-kicker">@flightClassLabel</span>
+                        <h2 id="booking-itinerary-title">@Model.Airline</h2>
+                    </div>
+                    <span class="booking-trip-badge">@(isVolta ? "Ida e volta" : "Só ida")</span>
                 </div>
-                
-                <div class="flight-schedule-card">
-                    <div class="card-header">
-                        <h3>Ida Wed, Dec 8</h3>
-                        <span class="duration">@Model.Duration</span>
+
+                <article class="booking-leg-card">
+                    <div class="booking-leg-heading">
+                        <div class="booking-leg-title"><i class="fas fa-plane-departure" aria-hidden="true"></i><h3>Voo de ida</h3></div>
+                        <span>@(selectedDepartureDate?.ToString("dd/MM/yyyy") ?? "Data não informada")</span>
                     </div>
-                    <div class="card-content">
-                        <div class="airline-box-bordered">
-                            <div class="logo-box">
-                                <img src="@Model.Logo" alt="@Model.Airline">
-                            </div>
-                            <div class="airline-info">
-                                <h4>@Model.Airline</h4>
-                                <span>Airbus A320</span>
-                            </div>
+                    <div class="booking-route-line">
+                        <div class="booking-route-endpoint">
+                            <strong>@Model.Departure</strong>
+                            <span>@originCode</span>
+                            <small>@Model.From</small>
                         </div>
-                        <div class="amenities-row">
-                            <div class="amenity-item"><i class="fas fa-plane"></i></div>
-                            <div class="v-separator"></div>
-                            <div class="amenity-item"><i class="fas fa-wifi"></i></div>
-                            <div class="v-separator"></div>
-                            <div class="amenity-item"><i class="fas fa-stopwatch"></i></div>
-                            <div class="v-separator"></div>
-                            <div class="amenity-item"><i class="fas fa-utensils"></i></div>
-                            <div class="v-separator"></div>
-                            <div class="amenity-item"><i class="fas fa-wheelchair"></i></div>
+                        <div class="booking-route-middle">
+                            <span>@Model.Duration</span>
+                            <div><i class="fas fa-circle" aria-hidden="true"></i><span></span><i class="fas fa-plane" aria-hidden="true"></i><span></span><i class="fas fa-circle" aria-hidden="true"></i></div>
+                            <small>@Model.Stops</small>
+                        </div>
+                        <div class="booking-route-endpoint booking-route-arrival">
+                            <strong>@Model.Arrival</strong>
+                            <span>@destinationCode</span>
+                            <small>@Model.To</small>
                         </div>
                     </div>
-                    <div class="timeline-row">
-                        <div class="time-point">
-                            <span class="time">@Model.Departure</span>
-                            <span class="airport">@Model.From (@Model.From.Substring(0, Math.Min(3, Model.From.Length)).ToUpper())</span>
-                        </div>
-                        <div class="path-horizontal">
-                            <div class="dot"></div>
-                            <div class="line"></div>
-                            <i class="fas fa-plane"></i>
-                            <div class="line"></div>
-                            <div class="dot"></div>
-                        </div>
-                        <div class="time-point">
-                            <span class="time">@Model.Arrival</span>
-                            <span class="airport">@Model.To (@Model.To.Substring(0, Math.Min(3, Model.To.Length)).ToUpper())</span>
-                        </div>
+                    <div class="booking-airline-meta">
+                        @if (!string.IsNullOrWhiteSpace(Model.Logo))
+                        {
+                            <img src="@Model.Logo" alt="Logo da @Model.Airline" onerror="this.style.display='none'">
+                        }
+                        <span>@Model.Airline</span>
+                        <span class="booking-meta-separator">·</span>
+                        <span>@flightClassLabel</span>
                     </div>
-                </div>
+                </article>
 
                 @if (isVolta)
                 {
-                    <div class="flight-schedule-card schedule-card-margin">
-                        <div class="card-header">
-                            <h3>Volta Sat, Dec 11</h3>
-                            <span class="duration">@Model.Duration</span>
+                    <article class="booking-leg-card">
+                        <div class="booking-leg-heading">
+                            <div class="booking-leg-title"><i class="fas fa-plane-arrival" aria-hidden="true"></i><h3>Voo de volta</h3></div>
+                            <span>@(selectedReturnDate?.ToString("dd/MM/yyyy") ?? "Data não informada")</span>
                         </div>
-                        <div class="card-content">
-                            <div class="airline-box-bordered">
-                                <div class="logo-box">
-                                    <img src="@Model.Logo" alt="@Model.Airline">
-                                </div>
-                                <div class="airline-info">
-                                    <h4>@Model.Airline</h4>
-                                    <span>Airbus A320</span>
-                                </div>
+                        <div class="booking-route-line">
+                            <div class="booking-route-endpoint">
+                                <strong>@Model.Departure</strong>
+                                <span>@destinationCode</span>
+                                <small>@Model.To</small>
                             </div>
-                            <div class="amenities-row">
-                                <div class="amenity-item"><i class="fas fa-plane"></i></div>
-                                <div class="v-separator"></div>
-                                <div class="amenity-item"><i class="fas fa-wifi"></i></div>
-                                <div class="v-separator"></div>
-                                <div class="amenity-item"><i class="fas fa-stopwatch"></i></div>
-                                <div class="v-separator"></div>
-                                <div class="amenity-item"><i class="fas fa-utensils"></i></div>
-                                <div class="v-separator"></div>
-                                <div class="amenity-item"><i class="fas fa-wheelchair"></i></div>
+                            <div class="booking-route-middle">
+                                <span>@Model.Duration</span>
+                                <div><i class="fas fa-circle" aria-hidden="true"></i><span></span><i class="fas fa-plane booking-plane-return" aria-hidden="true"></i><span></span><i class="fas fa-circle" aria-hidden="true"></i></div>
+                                <small>@Model.Stops</small>
+                            </div>
+                            <div class="booking-route-endpoint booking-route-arrival">
+                                <strong>@Model.Arrival</strong>
+                                <span>@originCode</span>
+                                <small>@Model.From</small>
                             </div>
                         </div>
-                        <div class="timeline-row">
-                            <div class="time-point">
-                                <span class="time">@Model.Arrival</span>
-                                <span class="airport">@Model.To (@Model.To.Substring(0, Math.Min(3, Model.To.Length)).ToUpper())</span>
-                            </div>
-                            <div class="path-horizontal">
-                                <div class="dot"></div>
-                                <div class="line"></div>
-                                <i class="fas fa-plane plane-icon-rotated"></i>
-                                <div class="line"></div>
-                                <div class="dot"></div>
-                            </div>
-                            <div class="time-point">
-                                <span class="time">@Model.Departure</span>
-                                <span class="airport">@Model.From (@Model.From.Substring(0, Math.Min(3, Model.From.Length)).ToUpper())</span>
-                            </div>
+                        <div class="booking-airline-meta">
+                            @if (!string.IsNullOrWhiteSpace(Model.Logo))
+                            {
+                                <img src="@Model.Logo" alt="Logo da @Model.Airline" onerror="this.style.display='none'">
+                            }
+                            <span>@Model.Airline</span>
+                            <span class="booking-meta-separator">·</span>
+                            <span>@flightClassLabel</span>
                         </div>
-                    </div>
+                    </article>
                 }
-            </div>
+            </section>
 
-            <div class="payment-options-box">
-                <div class="payment-option selected" id="opt-full" onclick="selectPayment('full')">
-                    <div class="option-text">
-                        <h4>Pay in full</h4>
-                        <p>Pay the total and you are all set</p>
-                    </div>
-                    <div class="radio-ui">
-                        <div class="inner"></div>
-                    </div>
+            <section class="booking-travelers-panel" aria-labelledby="booking-travelers-title">
+                <div class="booking-panel-heading">
+                    <div><span class="booking-panel-kicker">RESUMO</span><h2 id="booking-travelers-title">Viajantes</h2></div>
+                    <i class="far fa-user booking-panel-icon" aria-hidden="true"></i>
                 </div>
-                <div class="payment-option" id="opt-part" onclick="selectPayment('part')">
-                    <div class="option-text">
-                        <h4>Pay part now, part later</h4>
-                        <p>Pay R$ @((total/2).ToString("N2")) now, and the rest (R$ @((total/2).ToString("N2"))) will be automatically charged later. No extra fees.</p>
-                        <a href="#" class="more-info">More info</a>
-                    </div>
-                    <div class="radio-ui">
-                        <div class="inner"></div>
-                    </div>
+                <div class="booking-traveler-list">
+                    <div><span>Adultos</span><strong>@adults</strong></div>
+                    @if (children > 0) { <div><span>Crianças</span><strong>@children</strong></div> }
+                    @if (infants > 0) { <div><span>Bebês</span><strong>@infants</strong></div> }
+                    @if (pets > 0) { <div><span>Animais de estimação</span><strong>@pets</strong></div> }
                 </div>
-            </div>
+                <p class="booking-traveler-note"><i class="fas fa-info-circle" aria-hidden="true"></i> Confirme os nomes dos viajantes na próxima etapa.</p>
+            </section>
 
-            <form asp-action="Payment" asp-route-id="@Model.Id" asp-route-volta="@(isVolta ? "true" : "false")" method="get" class="auth-booking-section">
-                <h3>Login or Sign up to book</h3>
-                <div class="input-phone-group">
-                    <input type="hidden" name="flightClass" value="@ViewBag.FlightClass" />
-                    <input type="email" placeholder="Email para notificação (opcional)" name="email">
-                </div>
-                <p class="auth-notice">Enviaremos as atualizações do seu voo para este e-mail. <a href="#">Política de Privacidade</a></p>
-                <button type="submit" class="btn-continue">Continue</button>
-                
-                <div class="auth-divider">
-                    <div class="line"></div>
-                    <span>Or</span>
-                    <div class="line"></div>
-                </div>
-
-                <div class="social-auth-grid">
-                    <button type="button" class="btn-social"><i class="fab fa-facebook-f"></i></button>
-                    <button type="button" class="btn-social"><img src="https://www.gstatic.com/images/branding/product/1x/googleg_48dp.png" alt="Google"></button>
-                    <button type="button" class="btn-social"><i class="fab fa-apple"></i></button>
-                </div>
-
-                <button type="button" class="btn-email-auth">
-                    <i class="far fa-envelope"></i> Continue with email
-                </button>
+            <form asp-action="Payment" asp-route-id="@Model.Id" method="get" class="booking-continue-form">
+                <input type="hidden" name="volta" value="@isVolta.ToString().ToLowerInvariant()">
+                <input type="hidden" name="flightClass" value="@flightClass">
+                <input type="hidden" name="adults" value="@adults">
+                <input type="hidden" name="children" value="@children">
+                <input type="hidden" name="infants" value="@infants">
+                <input type="hidden" name="pets" value="@pets">
+                <input type="hidden" name="departureDate" value="@(selectedDepartureDate?.ToString("yyyy-MM-dd") ?? "")">
+                <input type="hidden" name="returnDate" value="@(selectedReturnDate?.ToString("yyyy-MM-dd") ?? "")">
+                <button type="submit" class="booking-continue-button">Continuar para pagamento <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+                <p><i class="fas fa-lock" aria-hidden="true"></i> Você só confirma a compra na próxima etapa.</p>
             </form>
         </div>
 
-        <aside class="booking-sidebar">
-            <div class="sidebar-summary-card">
-                <div class="summary-header">
-                    <img src="@(string.IsNullOrEmpty(Model.MainImage) ? "/img/flights/A380.jpg" : Model.MainImage)" alt="Flight" class="summary-img">
-                    <div class="summary-info">
-                        <span class="class-label">@(ViewBag.FlightClass ?? "Economy")</span>
-                        <h4>@Model.Airline A380 Airbus</h4>
-                        <div class="rating-box">
-                            <span class="score">@Model.Rating</span>
-                            <span class="text">Very Good</span>
-                            <span class="reviews">@Model.Reviews reviews</span>
-                        </div>
-                    </div>
+        <aside class="booking-summary-column" aria-label="Resumo de valores">
+            <section class="booking-summary-panel">
+                <div class="booking-summary-title">
+                    @if (!string.IsNullOrWhiteSpace(Model.MainImage))
+                    {
+                        <img src="@Model.MainImage" alt="Aeronave da @Model.Airline" onerror="this.style.display='none'">
+                    }
+                    <div><span>Resumo do voo</span><h2>@Model.From → @Model.To</h2><p>@(isVolta ? "Ida e volta" : "Só ida") · @flightClassLabel</p></div>
                 </div>
-                <div class="protection-box">
-                    <p>Your booking is protected by <strong>golobe</strong></p>
+                <div class="booking-summary-details">
+                    <div><span>Passageiros</span><strong>@travelerCount @(travelerCount == 1 ? "pessoa" : "pessoas")</strong></div>
+                    <div><span>Data de ida</span><strong>@(selectedDepartureDate?.ToString("dd/MM/yyyy") ?? "Não informada")</strong></div>
+                    @if (isVolta)
+                    {
+                        <div><span>Data de volta</span><strong>@(selectedReturnDate?.ToString("dd/MM/yyyy") ?? "Não informada")</strong></div>
+                    }
                 </div>
-                <div class="price-details-box">
-                    <h4>Price Details</h4>
-                    <div class="price-item">
-                        <span>Base Fare</span>
-                        <span>R$ @baseFare.ToString("N2")</span>
-                    </div>
-                    <div class="price-item">
-                        <span>Discount</span>
-                        <span>R$ 0,00</span>
-                    </div>
-                    <div class="price-item">
-                        <span>Taxes</span>
-                        <span>R$ @taxes.ToString("N2")</span>
-                    </div>
-                    <div class="price-item">
-                        <span>Service Fee</span>
-                        <span>R$ @serviceFee.ToString("N2")</span>
-                    </div>
-                    <div class="price-item total">
-                        <span>Total</span>
-                        <span>R$ @total.ToString("N2")</span>
-                    </div>
+                <div class="booking-price-breakdown">
+                    <h3>Detalhes do preço</h3>
+                    <div><span>Tarifa (@travelerCount × @multiplier trecho(s))</span><strong>R$ @baseFare.ToString("N2")</strong></div>
+                    <div><span>Impostos e taxas</span><strong>R$ @taxes.ToString("N2")</strong></div>
+                    <div><span>Taxa de serviço</span><strong>R$ @serviceFee.ToString("N2")</strong></div>
+                    <div class="booking-price-total"><span>Total</span><strong>R$ @total.ToString("N2")</strong></div>
                 </div>
-            </div>
+                <p class="booking-summary-footnote">O valor final será confirmado no pagamento.</p>
+            </section>
         </aside>
     </div>
-</div>
-
-@section Scripts {
-    <script>
-        function selectPayment(type) {
-            document.querySelectorAll('.payment-option').forEach(opt => opt.classList.remove('selected'));
-            document.getElementById('opt-' + type).classList.add('selected');
-        }
-    </script>
-}
+</main>
