@@ -1,0 +1,26 @@
+@model ProjetoHotelAviao.Models.Hotel
+
+<article class="flight-card hotel-flight-card">
+    <div class="flight-card-cover">
+        @if (!string.IsNullOrWhiteSpace(Model.MainImage))
+        {
+            <img src="@Model.MainImage" alt="@Model.Name" loading="lazy">
+        }
+        else
+        {
+            <div class="flight-cover-placeholder"><i class="fas fa-hotel"></i></div>
+        }
+        <a class="flight-card-image-link" asp-controller="Hotels" asp-action="Details" asp-route-id="@Model.Id" asp-route-checkIn="@ViewData["CheckIn"]" asp-route-checkOut="@ViewData["CheckOut"]" asp-route-guests="@ViewData["Guests"]" aria-label="Ver hospedagem @Model.Name"></a>
+        <span class="flight-airline-chip">@(Model.Rating >= 4.5m ? "Preferido dos hóspedes" : (Model.Type ?? "Hospedagem"))</span>
+        <button class="btn-heart-flight hotel-listing-favorite" type="button" aria-label="Salvar @Model.Name" title="Salvar"><i class="far fa-heart"></i></button>
+        @if (Model.IsAccessible)
+        {
+            <span class="hotel-listing-accessible" title="Acessível"><i class="fas fa-wheelchair"></i></span>
+        }
+    </div>
+    <div class="flight-card-caption">
+        <a class="flight-card-title" asp-controller="Hotels" asp-action="Details" asp-route-id="@Model.Id" asp-route-checkIn="@ViewData["CheckIn"]" asp-route-checkOut="@ViewData["CheckOut"]" asp-route-guests="@ViewData["Guests"]">@Model.Name · @Model.Location</a>
+        <p>@(Model.Type ?? "Hospedagem")@(Model.Stars.HasValue ? $" · {Model.Stars} estrelas" : "")</p>
+        <p>R$ @Model.Price.ToString("N2") por noite · <i class="fas fa-star"></i> @(Model.Rating > 0 ? Model.Rating.ToString("F1") : "Novo")</p>
+    </div>
+</article>

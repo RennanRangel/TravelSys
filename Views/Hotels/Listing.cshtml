@@ -3,9 +3,13 @@
 @{
     ViewData["Title"] = "Hotéis - Travel";
     var currentType = ViewData["CurrentType"] as string;
+    var recommendedHotels = ViewData["RecommendedHotels"] as List<ProjetoHotelAviao.Models.Hotel> ?? new List<ProjetoHotelAviao.Models.Hotel>();
+    var affordableHotels = ViewData["AffordableHotels"] as List<ProjetoHotelAviao.Models.Hotel> ?? new List<ProjetoHotelAviao.Models.Hotel>();
+    var searchLocation = ViewData["CurrentLocation"] as string;
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
     <link rel="stylesheet" href="~/css/Hotels/hotel-listing.css" asp-append-version="true">
 }
 
@@ -61,6 +65,9 @@
                     <input type="hidden" name="location" value="@ViewData["CurrentLocation"]" />
                 }
                 <input type="hidden" name="propertyType" id="propertyTypeInput" value="@currentType" />
+                <input type="hidden" name="checkIn" value="@ViewData["CheckIn"]" />
+                <input type="hidden" name="checkOut" value="@ViewData["CheckOut"]" />
+                <input type="hidden" name="guests" value="@ViewData["Guests"]" />
 
                 
                 <div class="filter-section">
@@ -144,6 +151,57 @@
 
         
         <main class="listing-main">
+
+            @if (Model.Any())
+            {
+                <section class="recent-flights-section" aria-labelledby="hotel-recent-title">
+                    <h2 id="hotel-recent-title">Que bom que você voltou!</h2>
+                    <div class="recent-flights-grid">
+                        @foreach (var hotel in Model.Take(2))
+                        {
+                            <a class="recent-flight-card" asp-controller="Hotels" asp-action="Details" asp-route-id="@hotel.Id" asp-route-checkIn="@ViewData["CheckIn"]" asp-route-checkOut="@ViewData["CheckOut"]" asp-route-guests="@ViewData["Guests"]">
+                                @if (!string.IsNullOrWhiteSpace(hotel.MainImage)) { <img class="recent-flight-thumb" src="@hotel.MainImage" alt="" loading="lazy"> }
+                                else { <span class="recent-flight-icon"><i class="fas fa-hotel"></i></span> }
+                                <span class="recent-flight-copy"><span class="recent-flight-eyebrow"><i class="fas fa-hotel"></i> Hospedagens</span><strong>Continue explorando <span>@hotel.Name · @hotel.Location</span> <i class="fas fa-arrow-right"></i></strong><span>A partir de R$ @hotel.Price.ToString("N2") por noite</span></span>
+                                <i class="fas fa-arrow-right recent-flight-arrow"></i>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
+
+            <section class="flight-section" aria-labelledby="hotel-search-results-title">
+                <div class="flight-section-heading">
+                    <h2 id="hotel-search-results-title">Com base na sua busca@(string.IsNullOrWhiteSpace(searchLocation) ? "" : $" em {searchLocation}")</h2>
+                    <div class="carousel-controls"><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="-1" aria-label="Hospedagens anteriores"><i class="fas fa-chevron-left"></i></button><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="1" aria-label="Próximas hospedagens"><i class="fas fa-chevron-right"></i></button></div>
+                </div>
+                @if (Model.Any())
+                {
+                    <div class="flight-cards-list flight-carousel-track" id="hotel-search-results">
+                        @foreach (var hotel in Model) { <partial name="_HotelListingCard" model="hotel" /> }
+                    </div>
+                }
+                else
+                {
+                    <div class="no-results"><i class="fas fa-hotel fa-3x"></i><p>Nenhuma hospedagem encontrada para os filtros selecionados.</p><a href="/Hotels/Listing" class="btn-back">Ver todas as hospedagens</a></div>
+                }
+            </section>
+
+            @if (recommendedHotels.Any())
+            {
+                <section class="flight-section" aria-labelledby="recommended-hotels-title">
+                    <div class="flight-section-heading"><h2 id="recommended-hotels-title">Hospedagens mais bem avaliadas</h2><div class="carousel-controls"><button type="button" class="carousel-arrow" data-hotel-carousel="recommended-hotels" data-direction="-1" aria-label="Hospedagens anteriores"><i class="fas fa-chevron-left"></i></button><button type="button" class="carousel-arrow" data-hotel-carousel="recommended-hotels" data-direction="1" aria-label="Próximas hospedagens"><i class="fas fa-chevron-right"></i></button></div></div>
+                    <div class="flight-cards-list flight-carousel-track recommended-flight-track" id="recommended-hotels">@foreach (var hotel in recommendedHotels) { <partial name="_HotelListingCard" model="hotel" /> }</div>
+                </section>
+            }
+
+            @if (affordableHotels.Any())
+            {
+                <section class="flight-section" aria-labelledby="affordable-hotels-title">
+                    <div class="flight-section-heading"><h2 id="affordable-hotels-title">Hospedagens com melhor preço</h2><div class="carousel-controls"><button type="button" class="carousel-arrow" data-hotel-carousel="affordable-hotels" data-direction="-1" aria-label="Hospedagens anteriores"><i class="fas fa-chevron-left"></i></button><button type="button" class="carousel-arrow" data-hotel-carousel="affordable-hotels" data-direction="1" aria-label="Próximas hospedagens"><i class="fas fa-chevron-right"></i></button></div></div>
+                    <div class="flight-cards-list flight-carousel-track" id="affordable-hotels">@foreach (var hotel in affordableHotels) { <partial name="_HotelListingCard" model="hotel" /> }</div>
+                </section>
+            }
 
             
             <div class="listing-search-bar">

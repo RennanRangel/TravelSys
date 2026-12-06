@@ -35,4 +35,8 @@ public class Booking
     
     public bool IsRoundTrip { get; set; }
     public string? FlightClass { get; set; }
+    public int PassengerCount { get; set; } = 1;
+    public int PetCount { get; set; }
+    public DateTime? TravelDate { get; set; }
+    public DateTime? ReturnTravelDate { get; set; }
 }

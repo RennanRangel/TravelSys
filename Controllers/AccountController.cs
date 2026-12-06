@@ -1,10 +1,9 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
-
 using ProjetoHotelAviao.Models.ViewModels;
 using Microsoft.EntityFrameworkCore;
 
@@ -382,15 +381,4 @@ if (result.Succeeded)
         return Json(new { success = true });
     }
 }
-
-public class ProfileUpdateModel
-{
-    public string? FirstName { get; set; }
-    public string? LastName { get; set; }
-    public string? PhoneNumber { get; set; }
-    public string? Address { get; set; }
-    public string? DateOfBirth { get; set; }
-    public string? Email { get; set; }
-    public string? CurrentPassword { get; set; }
-    public string? NewPassword { get; set; }
-}
+// ProfileUpdateModel foi movido para Models/ViewModels/ProfileUpdateModel.cs

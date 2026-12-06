@@ -1,20 +1,25 @@
-﻿@model ProjetoHotelAviao.Models.Flight
+@model ProjetoHotelAviao.Models.Flight
 @{
     ViewData["Title"] = "Payment - TravelSys";
     
     // Read selections from ViewBag (set in controller)
     var isVolta = ViewBag.Volta == true;
     var multiplier = isVolta ? 2 : 1;
+    var travelerCount = ((int?)ViewData["PassengerAdults"] ?? 1) + ((int?)ViewData["PassengerChildren"] ?? 0) + ((int?)ViewData["PassengerInfants"] ?? 0);
+    var selectedDepartureDate = ViewData["SelectedDepartureDate"] as DateTime?;
+    var selectedReturnDate = ViewData["SelectedReturnDate"] as DateTime?;
     
-    var baseFare = Model.Price * multiplier;
-    var taxes = (Model.Price * 0.1m) * multiplier; // Using 10% as taxes like in controller
-    var serviceFee = 25m * multiplier; // Using 25 like in controller
+    var perPassengerFare = (decimal?)ViewBag.FlightFare ?? Model.Price;
+    var baseFare = perPassengerFare * multiplier * travelerCount;
+    var taxes = (perPassengerFare * 0.1m) * multiplier * travelerCount;
+    var serviceFee = 25m * multiplier * travelerCount;
     var total = baseFare + taxes + serviceFee;
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/Flights/flight-booking.css">
     <link rel="stylesheet" href="~/css/Flights/flight-payment.css">
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
 }
 
 <div class="main-container">
@@ -34,6 +39,12 @@
                 <input type="hidden" name="paymentType" id="paymentTypeInput" value="full" />
                 <input type="hidden" name="volta" value="@(isVolta ? "true" : "false")" />
                 <input type="hidden" name="flightClass" value="@ViewBag.FlightClass" />
+                <input type="hidden" name="adults" value="@(ViewData["PassengerAdults"] ?? 1)" />
+                <input type="hidden" name="children" value="@(ViewData["PassengerChildren"] ?? 0)" />
+                <input type="hidden" name="infants" value="@(ViewData["PassengerInfants"] ?? 0)" />
+                <input type="hidden" name="pets" value="@(ViewData["PassengerPets"] ?? 0)" />
+                <input type="hidden" name="departureDate" value="@(ViewData["SelectedDepartureDate"] is DateTime departure ? departure.ToString("yyyy-MM-dd") : "")" />
+                <input type="hidden" name="returnDate" value="@(ViewData["SelectedReturnDate"] is DateTime returning ? returning.ToString("yyyy-MM-dd") : "")" />
 
                 <div class="flight-header-section">
                     <div class="title-price-row">
@@ -44,7 +55,7 @@
                     
                     <div class="flight-schedule-card">
                         <div class="card-header">
-                            <h3>Ida Wed, Dec 8</h3>
+                            <h3>Ida @(selectedDepartureDate?.ToString("dd/MM/yyyy") ?? "data a combinar")</h3>
                             <span class="duration">@Model.Duration</span>
                         </div>
                         <div class="card-content">
@@ -90,7 +101,7 @@
                     {
                         <div class="flight-schedule-card schedule-card-margin">
                             <div class="card-header">
-                                <h3>Volta Sat, Dec 11</h3>
+                            <h3>Volta @(selectedReturnDate?.ToString("dd/MM/yyyy") ?? "data a combinar")</h3>
                                 <span class="duration">@Model.Duration</span>
                             </div>
                             <div class="card-content">
@@ -164,7 +175,7 @@
                             <div class="saved-card selected">
                                 <div class="card-brand">
                                     <i class="fab fa-cc-visa"></i>
-                                    <span>**** @(card.CardNumber.Length >= 4 ? card.CardNumber.Substring(card.CardNumber.Length - 4) : card.CardNumber)</span>
+                                    <span>**** @card.LastFourDigits</span>
                                     <span class="expiry">@card.ExpiryDate</span>
                                 </div>
                                 <div class="radio-ui">

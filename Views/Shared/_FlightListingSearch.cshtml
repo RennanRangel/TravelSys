@@ -1,0 +1,168 @@
+@using System.Linq
+@{
+    var selectedFlightTripTypes = ViewData["SelectedTripTypes"] as string[] ?? Array.Empty<string>();
+    var selectedFlightTripType = selectedFlightTripTypes.FirstOrDefault() ?? "";
+    var selectedFlightTripTypeLabel = selectedFlightTripType switch
+    {
+        "Round trip" => "Ida e volta",
+        "One Way" => "Só ida",
+        "Multi-City" => "Multi-destino",
+        _ => "Qualquer tipo"
+    };
+    var availableFlightTripTypes = ViewData["AvailableFlightTripTypes"] as Dictionary<string, int> ?? new Dictionary<string, int>();
+    var allTripTypeFlightCount = availableFlightTripTypes.Values.Sum();
+    var passengerAdults = (ViewData["PassengerAdults"] as int?) ?? 1;
+    var passengerChildren = (ViewData["PassengerChildren"] as int?) ?? 0;
+    var passengerInfants = (ViewData["PassengerInfants"] as int?) ?? 0;
+    var passengerPets = (ViewData["PassengerPets"] as int?) ?? 0;
+}
+        <div class="flight-listing-search-row" id="flightListingSearchRow">
+            <div class="listing-search-bar">
+                <form asp-controller="Flights" asp-action="Listing" method="get" class="listing-search-form" id="flightListingSearchForm">
+                    <div class="search-field search-route-field" data-search-field>
+                        <span class="search-label">De onde para onde</span>
+                        <input type="text" name="route" id="flightRouteInput" value="@ViewData["SearchRoute"]" placeholder="Origem - destino" autocomplete="off" aria-haspopup="listbox" aria-controls="flightRoutePicker" aria-expanded="false">
+                        <div class="flight-route-picker" id="flightRoutePicker" role="listbox" aria-label="Buscas e destinos disponíveis" hidden>
+                            @if (!string.IsNullOrWhiteSpace(ViewData["SearchRoute"] as string))
+                            {
+                                <div class="route-picker-section">
+                                    <h3>Busca recente</h3>
+                                    <button type="button" class="route-suggestion recent-route-suggestion" data-route-value="@ViewData["SearchRoute"]">
+                                        <span class="route-suggestion-icon recent"><i class="fas fa-history"></i></span>
+                                        <span class="route-suggestion-copy"><strong>@ViewData["SearchRoute"]</strong><span>Continuar esta busca</span></span>
+                                    </button>
+                                </div>
+                            }
+                            <div class="route-picker-section">
+                                <h3>Destinos sugeridos</h3>
+                                <div class="route-suggestion-list" id="flightRouteSuggestions">
+                                    @if (ViewData["AvailableFlightRoutes"] is List<ProjetoHotelAviao.Models.ViewModels.FlightRouteSuggestionViewModel> flightRoutes)
+                                    {
+                                        foreach (var flightRoute in flightRoutes.Take(12))
+                                        {
+                                            <button type="button" class="route-suggestion" data-route-value="@flightRoute.Route" role="option">
+                                                <span class="route-suggestion-icon"><i class="fas fa-plane"></i></span>
+                                                <span class="route-suggestion-copy"><strong>@flightRoute.Route</strong><span>@flightRoute.FlightCount @(flightRoute.FlightCount == 1 ? "voo disponível" : "voos disponíveis")</span></span>
+                                            </button>
+                                        }
+                                    }
+                                </div>
+                                <p class="route-suggestion-empty" id="flightRouteEmpty" hidden>Nenhum destino encontrado.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="search-divider"></div>
+                    <div class="search-field search-trip-field" data-search-field>
+                        <span class="search-label">Tipo de viagem</span>
+                        <button type="button" class="trip-type-trigger" id="flightTripTypeTrigger" aria-haspopup="listbox" aria-controls="flightTripTypePicker" aria-expanded="false">
+                            <span id="flightTripTypeDisplay">@selectedFlightTripTypeLabel</span><i class="fas fa-chevron-down"></i>
+                        </button>
+                        <input type="hidden" name="tripType" id="flightTripTypeValue" value="@selectedFlightTripType">
+                        <div class="flight-trip-picker" id="flightTripTypePicker" role="listbox" aria-label="Tipo de viagem" hidden>
+                            <button type="button" class="trip-type-option @(string.IsNullOrEmpty(selectedFlightTripType) ? "selected" : "")" data-trip-type="">
+                                <strong>Qualquer tipo</strong><span>Mostrar todos os voos · @allTripTypeFlightCount @(allTripTypeFlightCount == 1 ? "voo disponível" : "voos disponíveis")</span>
+                            </button>
+                            @if (availableFlightTripTypes.TryGetValue("Round trip", out var roundTripCount))
+                            {
+                                <button type="button" class="trip-type-option @(selectedFlightTripType == "Round trip" ? "selected" : "")" data-trip-type="Round trip">
+                                    <strong>Ida e volta</strong><span>Partida e retorno · @roundTripCount @(roundTripCount == 1 ? "voo disponível" : "voos disponíveis")</span>
+                                </button>
+                            }
+                            @if (availableFlightTripTypes.TryGetValue("One Way", out var oneWayCount))
+                            {
+                                <button type="button" class="trip-type-option @(selectedFlightTripType == "One Way" ? "selected" : "")" data-trip-type="One Way">
+                                    <strong>Só ida</strong><span>Apenas voo de partida · @oneWayCount @(oneWayCount == 1 ? "voo disponível" : "voos disponíveis")</span>
+                                </button>
+                            }
+                            @if (availableFlightTripTypes.TryGetValue("Multi-City", out var multiCityCount))
+                            {
+                                <button type="button" class="trip-type-option @(selectedFlightTripType == "Multi-City" ? "selected" : "")" data-trip-type="Multi-City">
+                                    <strong>Multi-destino</strong><span>Visite mais de uma cidade · @multiCityCount @(multiCityCount == 1 ? "voo disponível" : "voos disponíveis")</span>
+                                </button>
+                            }
+                            @if (availableFlightTripTypes.Count == 0)
+                            {
+                                <p class="trip-type-empty">Nenhum tipo de viagem disponível para esses critérios.</p>
+                            }
+                        </div>
+                    </div>
+                    <div class="search-divider"></div>
+                    <div class="search-field search-date-field" data-search-field>
+                        <span class="search-label">Quando</span>
+                        <input type="text" id="flightDatesDisplay" placeholder="Insira as datas" readonly aria-haspopup="dialog" aria-controls="flightDatePicker">
+                    </div>
+                    <div class="search-divider"></div>
+                    <div class="search-field search-passenger-field" data-search-field>
+                        <span class="search-label">Quem</span>
+                        <input type="text" id="flightPassengersDisplay" placeholder="Passageiros" readonly aria-haspopup="dialog" aria-controls="flightPassengerPicker">
+                        <input type="hidden" name="adults" id="flightAdultsValue" value="@passengerAdults">
+                        <input type="hidden" name="children" id="flightChildrenValue" value="@passengerChildren">
+                        <input type="hidden" name="infants" id="flightInfantsValue" value="@passengerInfants">
+                        <input type="hidden" name="pets" id="flightPetsValue" value="@passengerPets">
+                        <div class="flight-passenger-picker" id="flightPassengerPicker" role="dialog" aria-label="Selecione os passageiros" hidden>
+                            <div class="passenger-row">
+                                <div class="passenger-label"><strong>Adultos</strong><span>18 anos ou mais</span></div>
+                                <div class="passenger-counter">
+                                    <button type="button" data-passenger-change="-1" data-passenger-key="adults" aria-label="Remover adulto">−</button>
+                                    <span id="flightAdultsCount">@passengerAdults</span>
+                                    <button type="button" data-passenger-change="1" data-passenger-key="adults" aria-label="Adicionar adulto">+</button>
+                                </div>
+                            </div>
+                            <div class="passenger-row">
+                                <div class="passenger-label"><strong>Crianças</strong><span>De 2 a 12 anos</span></div>
+                                <div class="passenger-counter">
+                                    <button type="button" data-passenger-change="-1" data-passenger-key="children" aria-label="Remover criança">−</button>
+                                    <span id="flightChildrenCount">@passengerChildren</span>
+                                    <button type="button" data-passenger-change="1" data-passenger-key="children" aria-label="Adicionar criança">+</button>
+                                </div>
+                            </div>
+                            <div class="passenger-row">
+                                <div class="passenger-label"><strong>Bebês</strong><span>Menor de 2</span></div>
+                                <div class="passenger-counter">
+                                    <button type="button" data-passenger-change="-1" data-passenger-key="infants" aria-label="Remover bebê">−</button>
+                                    <span id="flightInfantsCount">@passengerInfants</span>
+                                    <button type="button" data-passenger-change="1" data-passenger-key="infants" aria-label="Adicionar bebê">+</button>
+                                </div>
+                            </div>
+                            <div class="passenger-row passenger-row-last">
+                                <div class="passenger-label"><strong>Animais de estimação</strong><span class="service-animal-note">Vai levar um animal de serviço?</span></div>
+                                <div class="passenger-counter">
+                                    <button type="button" data-passenger-change="-1" data-passenger-key="pets" aria-label="Remover animal">−</button>
+                                    <span id="flightPetsCount">@passengerPets</span>
+                                    <button type="button" data-passenger-change="1" data-passenger-key="pets" aria-label="Adicionar animal">+</button>
+                                </div>
+                            </div>
+                            <button type="button" class="passenger-done-button" id="flightPassengerDone">Concluído</button>
+                        </div>
+                    </div>
+                    <input type="hidden" name="departureDate" id="flightDepartureDate" value="@(ViewData["SelectedDepartureDate"] is DateTime departureDate ? departureDate.ToString("yyyy-MM-dd") : "")">
+                    <input type="hidden" name="returnDate" id="flightReturnDate" value="@(ViewData["SelectedReturnDate"] is DateTime returnDate ? returnDate.ToString("yyyy-MM-dd") : "")">
+                    <input type="hidden" name="flexibleDays" id="flightFlexibleDays" value="@(ViewData["SelectedFlexibleDays"] ?? 0)">
+                    <button type="submit" class="btn-search-listing" aria-label="Explorar voos"><i class="fas fa-search"></i><span>Explorar</span></button>
+                </form>
+            </div>
+
+            <div class="flight-date-picker" id="flightDatePicker" role="dialog" aria-label="Selecione as datas" hidden>
+                <div class="date-picker-tabs" role="tablist" aria-label="Tipo de data">
+                    <button type="button" class="date-picker-tab active" data-date-mode="exact">Datas</button>
+                    <button type="button" class="date-picker-tab" data-date-mode="flexible">Flexível</button>
+                </div>
+                <div class="calendar-toolbar">
+                    <button type="button" class="calendar-nav" id="flightCalendarPrevious" aria-label="Meses anteriores"><i class="fas fa-chevron-left"></i></button>
+                    <button type="button" class="calendar-nav" id="flightCalendarNext" aria-label="Próximos meses"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                <div class="calendar-months" id="flightCalendarMonths"></div>
+                <div class="date-flexibility" aria-label="Flexibilidade das datas">
+                    <button type="button" class="date-flex-option active" data-flex-days="0">Datas exatas</button>
+                    <button type="button" class="date-flex-option" data-flex-days="1">± 1 dia</button>
+                    <button type="button" class="date-flex-option" data-flex-days="2">± 2 dias</button>
+                    <button type="button" class="date-flex-option" data-flex-days="3">± 3 dias</button>
+                    <button type="button" class="date-flex-option" data-flex-days="7">± 7 dias</button>
+                    <button type="button" class="date-flex-option" data-flex-days="14">± 14 dias</button>
+                </div>
+                <div class="date-picker-footer">
+                    <button type="button" class="date-clear-button" id="flightDateClear">Limpar datas</button>
+                    <button type="button" class="date-done-button" id="flightDateDone">Concluído</button>
+                </div>
+            </div>
+        </div>

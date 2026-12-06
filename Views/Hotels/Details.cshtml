@@ -1,213 +1,219 @@
-﻿@model ProjetoHotelAviao.Models.Hotel
+@model ProjetoHotelAviao.Models.Hotel
 @{
-    ViewData["Title"] = Model.Name + " - Hotel Details";
-    
-    var hotelFallbacks = new[] {
-        "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=1200", 
-        "https://images.unsplash.com/photo-1571011272708-34907931336c?w=800",  
-        "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800", 
-        "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800", 
-        "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=800"  
+    ViewData["Title"] = $"{Model.Name} - TravelSys";
+
+    var hotelFallbacks = new[]
+    {
+        "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=1200",
+        "https://images.unsplash.com/photo-1571011272708-34907931336c?w=800",
+        "https://images.unsplash.com/photo-1590490360182-c33d57733427?w=800",
+        "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=800",
+        "https://images.unsplash.com/photo-1540518614846-7eded433c457?w=800"
     };
 
-    var mainImg = Model.MainImage;
-    if (string.IsNullOrEmpty(mainImg) || mainImg.Contains("flight") || mainImg.Contains("A380"))
+    var mainImage = !string.IsNullOrWhiteSpace(Model.MainImage) &&
+                    !Model.MainImage.Contains("flight", StringComparison.OrdinalIgnoreCase) &&
+                    !Model.MainImage.Contains("A380", StringComparison.OrdinalIgnoreCase)
+        ? Model.MainImage
+        : hotelFallbacks[0];
+
+    var rawGallery = new List<string>();
+    if (!string.IsNullOrWhiteSpace(Model.GalleryImages) && Model.GalleryImages != "[]")
     {
-        mainImg = hotelFallbacks[0];
+        try
+        {
+            rawGallery = System.Text.Json.JsonSerializer.Deserialize<List<string>>(Model.GalleryImages) ?? new List<string>();
+        }
+        catch
+        {
+            rawGallery = new List<string>();
+        }
     }
 
     var galleryImages = new List<string>();
-    if (!string.IsNullOrEmpty(Model.GalleryImages) && !Model.GalleryImages.Contains("[]"))
+    for (var i = 0; i < 4; i++)
     {
-        try { 
-            galleryImages = System.Text.Json.JsonSerializer.Deserialize<List<string>>(Model.GalleryImages) ?? new List<string>(); 
-        } catch { }
+        var image = rawGallery.ElementAtOrDefault(i);
+        galleryImages.Add(!string.IsNullOrWhiteSpace(image) &&
+                          !image.Contains("flight", StringComparison.OrdinalIgnoreCase) &&
+                          !image.Contains("A380", StringComparison.OrdinalIgnoreCase)
+            ? image
+            : hotelFallbacks[i + 1]);
     }
 
-    
-    for (int i = 0; i < 4; i++) {
-        if (galleryImages.Count <= i || galleryImages[i].Contains("flight") || galleryImages[i].Contains("A380")) {
-            if (galleryImages.Count <= i) galleryImages.Add(hotelFallbacks[i + 1]);
-            else galleryImages[i] = hotelFallbacks[i + 1];
-        }
-    }
+    var addressParts = new[] { Model.Location, Model.Region, Model.Country }
+        .Where(part => !string.IsNullOrWhiteSpace(part));
+    var hotelAddress = string.Join(", ", addressParts);
+    var mapUrl = !string.IsNullOrWhiteSpace(Model.MapUrl)
+        ? Model.MapUrl
+        : $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(hotelAddress)}";
+    var ratingLabel = Model.Rating > 0 ? Model.Rating.ToString("F1") : "Novo";
+    var amenities = (Model.Amenities ?? string.Empty)
+        .Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries)
+        .Select(item => item.Trim().TrimStart('-', '*', ' '))
+        .Where(item => !string.IsNullOrWhiteSpace(item))
+        .ToList();
 }
 
 @section Styles {
-    <link rel="stylesheet" href="/css/Hotels/hotel-details.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Hotels/hotel-listing.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Hotels/hotel-details-page.css" asp-append-version="true">
 }
 
-<div id="hotel-details" class="main-container">
-    <div class="breadcrumbs">
-        <a href="#">Stays</a> <i class="fas fa-chevron-right"></i>
-        <a href="#">Turkey</a> <i class="fas fa-chevron-right"></i>
-        <a href="#">Istanbul</a> <i class="fas fa-chevron-right"></i>
+<main id="hotel-details-page" class="hotel-details-page">
+    <nav class="hotel-details-breadcrumbs" aria-label="Navegação estrutural">
+        <a asp-controller="Hotels" asp-action="Listing">Hospedagens</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
         <span>@Model.Name</span>
-    </div>
+    </nav>
 
-    <div class="hotel-header">
-        <div class="header-left">
-            <div class="title-stars">
+    <header class="hotel-details-heading">
+        <div class="hotel-details-title-group">
+            <div class="hotel-details-title-line">
                 <h1>@Model.Name</h1>
+                @if (Model.Stars.HasValue && Model.Stars.Value > 0)
+                {
+                    <span class="hotel-stars" aria-label="@Model.Stars estrelas">@for (var star = 0; star < Model.Stars.Value; star++) { <i class="fas fa-star" aria-hidden="true"></i> }</span>
+                }
+            </div>
+            <div class="hotel-details-location"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>@hotelAddress</span></div>
+            <div class="hotel-details-rating">
+                <span class="hotel-rating-score">@ratingLabel</span>
+                <span>@(Model.Rating > 0 ? "Avaliação dos hóspedes" : "Ainda sem avaliações")</span>
+                @if (Model.Reviews > 0)
+                {
+                    <span class="hotel-rating-reviews">· @Model.Reviews avaliações</span>
+                }
+                @if (Model.IsAccessible)
+                {
+                    <span class="hotel-accessibility-badge"><i class="fas fa-wheelchair" aria-hidden="true"></i> Acessível</span>
+                }
+            </div>
+        </div>
+        <div class="hotel-heading-actions">
+            <button class="hotel-icon-button favorite" type="button" aria-label="Salvar hospedagem" title="Salvar"><i class="far fa-heart"></i></button>
+            <button class="hotel-icon-button share" type="button" aria-label="Compartilhar hospedagem" title="Compartilhar"><i class="fas fa-share-alt"></i></button>
+        </div>
+    </header>
 
-            </div>
-            <div class="location-box">
-                <i class="fas fa-map-marker-alt"></i>
-                <span>Gümüssuyu Mah. Inönü Cad. No:8, Istanbul 34437</span>
-            </div>
-            @if (Model.IsAccessible)
+    <section class="hotel-details-gallery" aria-label="Fotos de @Model.Name">
+        <div class="hotel-gallery-main"><img src="@mainImage" alt="Vista principal de @Model.Name" onerror="this.onerror=null;this.src='@hotelFallbacks[0]'" /></div>
+        <div class="hotel-gallery-thumbnails">
+            @for (var i = 0; i < galleryImages.Count; i++)
             {
-                <div class="accessibility-badge accessibility-badge-details">
-                    <i class="fas fa-wheelchair"></i>
-                    <span>Accessible - PCD assistance available</span>
-                </div>
-            }
-        </div>
-        <div class="header-right">
-            <div class="price-box">
-                <span class="price">$@Model.Price</span>
-                <span class="unit">/night</span>
-            </div>
-            <div class="action-buttons">
-                <button class="btn-icon favorite"><i class="far fa-heart"></i></button>
-                <button class="btn-icon share"><i class="fas fa-share-alt"></i></button>
-                <form asp-action="Booking" asp-controller="Hotels" method="get" class="form-inline-block">
-                    <input type="hidden" name="id" value="@Model.Id" />
-                    <button type="submit" class="btn-book-now">Book now</button>
-                </form>
-            </div>
-        </div>
-    </div>
-
-    <div class="hotel-gallery">
-        <div class="gallery-large">
-            <img src="@mainImg" alt="Main View">
-        </div>
-        <div class="gallery-small-grid">
-            @for(int i=0; i<4; i++) {
-                <div class="gallery-small-item @(i == 3 ? "view-all" : "")">
-                    <img src="@galleryImages[i]" alt="Gallery Image @i">
-                    @if(i == 3) {
-                        <button class="btn-view-all">View all photos</button>
+                <div class="hotel-gallery-thumb @(i == galleryImages.Count - 1 ? "hotel-gallery-last" : "")">
+                    <img src="@galleryImages[i]" alt="Foto @(i + 1) de @Model.Name" loading="lazy" onerror="this.onerror=null;this.src='@hotelFallbacks[i + 1]'" />
+                    @if (i == galleryImages.Count - 1)
+                    {
+                        <span><i class="far fa-images" aria-hidden="true"></i> Galeria</span>
                     }
                 </div>
             }
         </div>
+    </section>
+
+    <div class="hotel-details-content-grid">
+        <div class="hotel-details-main-column">
+            <section class="hotel-details-section hotel-overview-section">
+                <div class="hotel-section-heading">
+                    <span class="hotel-section-eyebrow">SOBRE A HOSPEDAGEM</span>
+                    <h2>Conheça @Model.Name</h2>
+                </div>
+                <p class="hotel-overview-text">@(string.IsNullOrWhiteSpace(Model.Overview) ? "Este estabelecimento ainda não adicionou uma descrição." : Model.Overview)</p>
+            </section>
+
+            <section class="hotel-details-section hotel-property-section">
+                <div class="hotel-section-heading">
+                    <span class="hotel-section-eyebrow">A PROPRIEDADE</span>
+                    <h2>Informações da hospedagem</h2>
+                </div>
+                <div class="hotel-property-grid">
+                    <div class="hotel-property-item"><i class="fas fa-hotel" aria-hidden="true"></i><div><span>Tipo</span><strong>@(string.IsNullOrWhiteSpace(Model.Type) ? "Hospedagem" : Model.Type)</strong></div></div>
+                    @if (Model.Stars.HasValue && Model.Stars.Value > 0)
+                    {
+                        <div class="hotel-property-item"><i class="fas fa-star" aria-hidden="true"></i><div><span>Categoria</span><strong>@Model.Stars estrelas</strong></div></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.CheckIn))
+                    {
+                        <div class="hotel-property-item"><i class="fas fa-right-to-bracket" aria-hidden="true"></i><div><span>Check-in</span><strong>@Model.CheckIn</strong></div></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.CheckOut))
+                    {
+                        <div class="hotel-property-item"><i class="fas fa-right-from-bracket" aria-hidden="true"></i><div><span>Check-out</span><strong>@Model.CheckOut</strong></div></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.ReceptionMode))
+                    {
+                        <div class="hotel-property-item"><i class="far fa-clock" aria-hidden="true"></i><div><span>Recepção</span><strong>@(Model.ReceptionMode == "24h" ? "24 horas" : "Horário limitado")</strong></div></div>
+                    }
+                    <div class="hotel-property-item"><i class="fas fa-calendar-check" aria-hidden="true"></i><div><span>Reserva</span><strong>@(Model.BookingMode switch { "Instant" => "Confirmação instantânea", "Request" => "Sob consulta", "Waitlist" => "Lista de espera", _ => "Consulte disponibilidade" })</strong></div></div>
+                </div>
+            </section>
+
+            <section class="hotel-details-section hotel-amenities-section">
+                <div class="hotel-section-heading">
+                    <span class="hotel-section-eyebrow">CONFORTO DURANTE A ESTADIA</span>
+                    <h2>Comodidades</h2>
+                </div>
+                @if (amenities.Count > 0)
+                {
+                    <ul class="hotel-amenities-list">
+                        @foreach (var amenity in amenities)
+                        {
+                            <li><i class="fas fa-check" aria-hidden="true"></i><span>@amenity</span></li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="hotel-empty-note">As comodidades ainda não foram informadas.</p>
+                }
+            </section>
+
+            <section class="hotel-details-section hotel-location-section">
+                <div class="hotel-section-heading">
+                    <span class="hotel-section-eyebrow">LOCALIZAÇÃO</span>
+                    <h2>Onde você vai ficar</h2>
+                </div>
+                <div class="hotel-address-card">
+                    <span class="hotel-address-icon"><i class="fas fa-map-marker-alt" aria-hidden="true"></i></span>
+                    <div><strong>@hotelAddress</strong><span>@(string.IsNullOrWhiteSpace(Model.Region) ? "Endereço informado pela hospedagem" : Model.Region)</span></div>
+                    <a href="@mapUrl" target="_blank" rel="noopener noreferrer" class="hotel-map-link">Abrir mapa <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                </div>
+            </section>
+        </div>
+
     </div>
 
-    <hr class="section-divider">
-
-    <section class="overview-section">
-        <h2>Overview</h2>
-        <p class="description description-pre">
-            @if (string.IsNullOrEmpty(Model.Overview) || Model.Overview.Trim().ToUpper() == "AAAA")
-            {
-                @:Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.
-            }
-            else
-            {
-                @Model.Overview
-            }
-        </p>
-        
-        <div class="overview-badges">
-
-            <div class="badge-item highlight vertical-badge">
-                <img src="/images/Shared/Stars.png" alt="Stars" class="amenity-star">
-                <span>Near park</span>
-            </div>
-            <div class="badge-item highlight vertical-badge">
-                <img src="/images/Shared/Stars.png" alt="Stars" class="amenity-star">
-                <span>Near nightlife</span>
-            </div>
-            <div class="badge-item highlight vertical-badge">
-                <img src="/images/Shared/Stars.png" alt="Stars" class="amenity-star">
-                <span>Near theater</span>
-            </div>
-            <div class="badge-item highlight vertical-badge">
-                <img src="/images/Shared/Stars.png" alt="Stars" class="amenity-star">
-                <span>Clean Hotel</span>
-            </div>
+    <section class="hotel-booking-summary-section" aria-labelledby="hotel-booking-summary-title">
+        <div class="hotel-booking-summary-heading">
+            <span class="hotel-section-eyebrow">SUA PRÓXIMA ESTADIA</span>
+            <h2 id="hotel-booking-summary-title">Confira sua hospedagem</h2>
+            <p>Veja o valor por noite e continue para escolher os dados da estadia.</p>
         </div>
+        <aside class="hotel-details-side-card" aria-label="Resumo da hospedagem">
+            <div class="hotel-side-card-image"><img src="@mainImage" alt="@Model.Name" loading="lazy" /></div>
+            <div class="hotel-side-card-content">
+                <span class="hotel-section-eyebrow">SUA HOSPEDAGEM</span>
+                <h2>@Model.Name</h2>
+                <p class="hotel-side-card-type">@(string.IsNullOrWhiteSpace(Model.Type) ? "Hospedagem" : Model.Type)@(Model.Stars.HasValue && Model.Stars.Value > 0 ? $" · {Model.Stars} estrelas" : "")</p>
+                <div class="hotel-side-rating"><span class="hotel-rating-score">@ratingLabel</span><span>@(Model.Reviews == 1 ? "1 avaliação" : $"{Model.Reviews} avaliações")</span></div>
+                <div class="hotel-side-price"><strong>R$ @Model.Price.ToString("N2")</strong><span>por noite</span></div>
+                <div class="hotel-side-price-note">O total da estadia será calculado na próxima etapa.</div>
+                <div class="hotel-side-location"><i class="fas fa-location-dot" aria-hidden="true"></i><span>@hotelAddress</span></div>
+                <form asp-controller="Hotels" asp-action="Booking" method="get" class="hotel-booking-form">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="checkIn" value="@ViewData["CheckIn"]" />
+                    <input type="hidden" name="checkOut" value="@ViewData["CheckOut"]" />
+                    <input type="hidden" name="guests" value="@ViewData["Guests"]" />
+                    <button type="submit" class="hotel-reserve-button">Continuar para reserva <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+                </form>
+                <p class="hotel-side-note"><i class="fas fa-lock" aria-hidden="true"></i> Você confirma os dados da estadia na próxima etapa.</p>
+            </div>
+        </aside>
     </section>
+</main>
 
-    <hr class="section-divider">
-
-    <section class="rooms-section">
-        <h2>Available Rooms</h2>
-        <div class="rooms-list">
-            @{
-                var roomTypes = new[] {
-                    "Superior room - 1 double bed or 2 single beds",
-                    "Superior room - City view - 1 double bed or 2 single beds",
-                    "Superior room - Sea view - 1 double bed or 2 single beds",
-                    "Superior room - City view - 1 double bed or 2 single beds"
-                };
-            }
-            @for(int i=0; i<4; i++) {
-                var roomPrice = Model.Price + (i * 20);
-                <div class="room-card">
-                    <div class="room-img">
-                        <img src="https://images.unsplash.com/photo-1590490360182-c33d57733427?w=200" alt="Room Image">
-                    </div>
-                    <div class="room-info">
-                        <h3>@roomTypes[i]</h3>
-                    </div>
-                    <div class="room-actions">
-                        <span class="room-price">$@roomPrice</span>
-                        <a href="@Url.Action("Booking", "Hotels", new { id = Model.Id, roomType = roomTypes[i] })" class="btn-book-room">Book now</a>
-                    </div>
-                </div>
-            }
-        </div>
-    </section>
-
-    <hr class="section-divider">
-
-    <section class="location-map-section">
-        <div class="section-header">
-            <h2>Location/Map</h2>
-            <button class="btn-view-map">View on google maps</button>
-        </div>
-        <div class="map-placeholder">
-            <img src="https://images.unsplash.com/photo-1524661135-423995f22d0b?w=1200" alt="Map Placeholder" class="map-img-fluid">
-            <div class="map-location-tag">
-                <i class="fas fa-map-marker-alt"></i>
-                <span>Gümüssuyu Mah. Inönü Cad. No:8, Istanbul 34437</span>
-            </div>
-        </div>
-    </section>
-
-    <hr class="section-divider">
-
-    <section class="amenities-section">
-        <h2>Amenities</h2>
-        <div class="amenities-grid">
-            @if (!string.IsNullOrEmpty(Model.Amenities))
-            {
-                var amenitiesList = Model.Amenities.Split(new[] { "\n", "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
-                foreach (var item in amenitiesList)
-                {
-                    <div class="amenity">
-                        <i class="fas fa-check-circle"></i> @item.TrimStart('-', ' ', '*')
-                    </div>
-                }
-            }
-            else
-            {
-                <div class="amenity"><i class="fas fa-swimming-pool"></i> Outdoor pool</div>
-                <div class="amenity"><i class="fas fa-hot-tub"></i> Indoor pool</div>
-                <div class="amenity"><i class="fas fa-dumbbell"></i> Spa and wellness center</div>
-                <div class="amenity"><i class="fas fa-utensils"></i> Restaurant</div>
-                <div class="amenity"><i class="fas fa-concierge-bell"></i> Room service</div>
-                <div class="amenity"><i class="fas fa-dumbbell"></i> Fitness center</div>
-                <div class="amenity"><i class="fas fa-cocktail"></i> Bar/Lounge</div>
-                <div class="amenity"><i class="fas fa-wifi"></i> Free Wi-Fi</div>
-                <div class="amenity"><i class="fas fa-mug-hot"></i> Tea/coffee machine</div>
-            }
-        </div>
-    </section>
-
-</div>
-
-
+@section Scripts {
+    <script src="~/js/Hotels/hotel-details.js" asp-append-version="true"></script>
+}

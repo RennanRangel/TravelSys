@@ -1,209 +1,194 @@
-﻿@model ProjetoHotelAviao.Models.Hotel
+@model ProjetoHotelAviao.Models.Hotel
 @{
-    ViewData["Title"] = "Hotel Payment - Travel";
-    
-    var hotelFallback = "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=600";
-    var hotelImg = Model.MainImage;
-    if (string.IsNullOrEmpty(hotelImg) || hotelImg.Contains("flight") || hotelImg.Contains("A380")) {
-        hotelImg = hotelFallback;
-    }
+    ViewData["Title"] = "Pagamento da hospedagem - TravelSys";
 
-    var baseFare = Model.Price;
-    var discount = 0m;
-    var taxes = baseFare * 0.1m;
-    var serviceFee = 5m;
-    var total = baseFare - discount + taxes + serviceFee;
-    var partTotal = total / 2;
-
-    var userCards = ViewBag.UserCards as List<ProjetoHotelAviao.Models.UserCard>;
+    var roomType = ViewBag.RoomType as string;
+    if (string.IsNullOrWhiteSpace(roomType)) roomType = "Quarto padrão";
+    var checkIn = ViewData["CheckIn"] as string;
+    var checkOut = ViewData["CheckOut"] as string;
+    var guests = (int?)ViewData["Guests"] ?? 1;
+    var nights = Math.Max(1, (int?)ViewData["Nights"] ?? 1);
+    var hotelImage = !string.IsNullOrWhiteSpace(Model.MainImage) &&
+                     !Model.MainImage.Contains("flight", StringComparison.OrdinalIgnoreCase) &&
+                     !Model.MainImage.Contains("A380", StringComparison.OrdinalIgnoreCase)
+        ? Model.MainImage
+        : "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=900";
+    var baseFare = Model.Price * nights;
+    var taxes = baseFare * 0.10m;
+    var serviceFee = 15m;
+    var total = baseFare + taxes + serviceFee;
+    var halfTotal = total / 2;
+    var userCards = ViewBag.UserCards as IEnumerable<ProjetoHotelAviao.Models.UserCard> ?? Enumerable.Empty<ProjetoHotelAviao.Models.UserCard>();
+    var cards = userCards.ToList();
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="/css/Hotels/hotel-payment.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Flights/flight-booking-page.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Hotels/hotel-payment-page.css" asp-append-version="true">
 }
 
-<div class="main-container">
-    <div class="breadcrumbs">
-        <a href="#">Turkey</a> <i class="fas fa-chevron-right"></i>
-        <a href="#">Istanbul</a> <i class="fas fa-chevron-right"></i>
-        <span>@Model.Name</span>
-    </div>
+<main class="flight-booking-page hotel-payment-page">
+    <nav class="booking-breadcrumbs" aria-label="Navegação estrutural">
+        <a asp-controller="Hotels" asp-action="Listing">Hospedagens</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <a asp-controller="Hotels" asp-action="Details" asp-route-id="@Model.Id" asp-route-checkIn="@checkIn" asp-route-checkOut="@checkOut" asp-route-guests="@guests">@Model.Name</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <span>Pagamento</span>
+    </nav>
 
-    <div class="booking-layout">
-        <div class="booking-content">
-            <div class="booking-summary-box">
-                <div class="room-header">
-                    <h1>@(ViewBag.RoomType ?? "Superior room - 1 double bed or 2 twin beds")</h1>
-                    <div class="room-price">
-                        $@Model.Price<span>/night</span>
-                    </div>
+    <header class="booking-page-heading">
+        <div>
+            <span class="booking-step-label">ETAPA 2 DE 2</span>
+            <h1>Pagamento e confirmação</h1>
+            <p>Revise os valores e escolha como deseja pagar sua estadia.</p>
+        </div>
+        <a class="booking-back-link" asp-controller="Hotels" asp-action="Booking" asp-route-id="@Model.Id" asp-route-roomType="@roomType" asp-route-checkIn="@checkIn" asp-route-checkOut="@checkOut" asp-route-guests="@guests">
+            <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar à reserva
+        </a>
+    </header>
+
+    @if (TempData["Error"] is string errorMessage)
+    {
+        <div class="hotel-payment-alert" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> @errorMessage</div>
+    }
+    @if (TempData["Success"] is string successMessage)
+    {
+        <div class="hotel-payment-success" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i> @successMessage</div>
+    }
+
+    <div class="booking-page-layout">
+        <div class="booking-main-column">
+            <section class="booking-itinerary-panel payment-stay-panel" aria-labelledby="payment-stay-title">
+                <div class="booking-panel-heading">
+                    <div><span class="booking-panel-kicker">RESUMO DA ESTADIA</span><h2 id="payment-stay-title">@Model.Name</h2></div>
+                    <span class="booking-trip-badge">@nights @(nights == 1 ? "noite" : "noites")</span>
                 </div>
-
-                <div class="hotel-card">
-                    <div class="hotel-logo">
-                        <img src="https://ui-avatars.com/api/?name=CVK+Park&background=112211&color=fff&size=120" alt="Hotel Logo">
-                    </div>
-                    <div class="hotel-info-text">
-                        <h3>@Model.Name</h3>
-                        <p><i class="fas fa-map-marker-alt"></i> Gümüssuyu Mah. Inönü Cad. No:8, Istanbul 34437</p>
-                    </div>
-                </div>
-
-                <div class="booking-dates booking-dates-checkout">
-                    <div class="date-box">
-                        <strong>Thursday, Dec 8</strong>
-                        <span>Check-In</span>
-                    </div>
-                    <div class="date-path">
-                        <div class="line"></div>
-                        <i class="fas fa-hotel"></i>
-                        <div class="line"></div>
-                    </div>
-                    <div class="date-box date-box-right">
-                        <strong>Friday, Dec 9</strong>
-                        <span>Check-Out</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="payment-plans">
-                <div class="payment-card selected" onclick="updatePayment('full', @total.ToString(System.Globalization.CultureInfo.InvariantCulture))">
-                    <div class="payment-info">
-                        <h4>Pay in full</h4>
-                        <p>Pay the total and you are all set</p>
-                    </div>
-                    <div class="radio-circle"></div>
-                </div>
-                <div class="payment-card" onclick="updatePayment('part', @partTotal.ToString(System.Globalization.CultureInfo.InvariantCulture))">
-                    <div class="payment-info">
-                        <h4>Pay part now, part later</h4>
-                        <p>Pay $@partTotal.ToString("F2") now, and the rest later. No extra fees.</p>
-                    </div>
-                    <div class="radio-circle"></div>
-                </div>
-            </div>
-
-            <section class="payment-methods">
-                @if (userCards != null && userCards.Any())
-                {
-                    @foreach (var card in userCards)
-                    {
-                        <div class="card-item @(card == userCards.First() ? "selected" : "")" onclick="selectCard(this)">
-                            <div class="card-info">
-                                <i class="fab fa-cc-@(card.CardType.ToLower()) payment-card-icon"></i>
-                                <span class="card-number">**** @card.CardNumber.Substring(Math.Max(0, card.CardNumber.Length - 4))</span>
-                                <span class="card-expiry">@card.ExpiryDate</span>
-                            </div>
-                            <div class="radio-circle"></div>
-                        </div>
-                    }
-                }
-                else
-                {
-                    
-                    <div class="card-item selected">
-                        <div class="card-info">
-                            <img src="https://upload.wikimedia.org/wikipedia/commons/5/5e/Visa_Inc._logo.svg" alt="Visa" class="card-brand">
-                            <span class="card-number">**** 4321</span>
-                            <span class="card-expiry">02/27</span>
-                        </div>
-                        <div class="radio-circle"></div>
-                    </div>
-                }
-
-                <div class="add-card-placeholder" onclick="toggleModal(true)">
-                    <div class="add-icon">
-                        <i class="fas fa-plus"></i>
-                    </div>
-                    <span>Add a new card</span>
+                <div class="payment-stay-details">
+                    <div class="payment-stay-room"><i class="fas fa-bed" aria-hidden="true"></i><div><span>Quarto</span><strong>@roomType</strong></div></div>
+                    <div class="payment-stay-date"><i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i><div><span>Check-in</span><strong>@(DateTime.TryParse(checkIn, out var parsedCheckIn) ? parsedCheckIn.ToString("dd/MM/yyyy") : "Data não informada")</strong></div></div>
+                    <div class="payment-stay-date"><i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i><div><span>Check-out</span><strong>@(DateTime.TryParse(checkOut, out var parsedCheckOut) ? parsedCheckOut.ToString("dd/MM/yyyy") : "Data não informada")</strong></div></div>
+                    <div class="payment-stay-date"><i class="fas fa-user-group" aria-hidden="true"></i><div><span>Hóspedes</span><strong>@guests @(guests == 1 ? "hóspede" : "hóspedes")</strong></div></div>
                 </div>
             </section>
+
+            <form asp-controller="Hotels" asp-action="CompletePayment" method="post" id="hotelPaymentForm" class="hotel-payment-form">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="hotelId" value="@Model.Id">
+                <input type="hidden" name="paymentType" id="selectedPaymentType" value="full">
+                <input type="hidden" name="roomType" value="@roomType">
+                <input type="hidden" name="nights" value="@nights">
+                <input type="hidden" name="checkIn" value="@checkIn">
+                <input type="hidden" name="checkOut" value="@checkOut">
+                <input type="hidden" name="guests" value="@guests">
+
+                <section class="booking-travelers-panel payment-options-panel" aria-labelledby="payment-options-title">
+                    <div class="booking-panel-heading">
+                        <div><span class="booking-panel-kicker">FORMA DE PAGAMENTO</span><h2 id="payment-options-title">Escolha quando pagar</h2></div>
+                        <i class="far fa-credit-card booking-panel-icon" aria-hidden="true"></i>
+                    </div>
+                    <div class="hotel-payment-plans" role="radiogroup" aria-label="Forma de pagamento">
+                        <label class="hotel-payment-plan is-selected">
+                            <input type="radio" name="paymentPlanChoice" value="full" checked>
+                            <span class="hotel-plan-radio" aria-hidden="true"></span>
+                            <span class="hotel-plan-copy"><strong>Pagar o total agora</strong><span>Conclua o pagamento em uma única vez.</span></span>
+                            <strong class="hotel-plan-amount">R$ @total.ToString("N2")</strong>
+                        </label>
+                        <label class="hotel-payment-plan">
+                            <input type="radio" name="paymentPlanChoice" value="part">
+                            <span class="hotel-plan-radio" aria-hidden="true"></span>
+                            <span class="hotel-plan-copy"><strong>Pagar uma parte agora</strong><span>Metade agora e o restante posteriormente.</span></span>
+                            <strong class="hotel-plan-amount">R$ @halfTotal.ToString("N2")</strong>
+                        </label>
+                    </div>
+                </section>
+
+                <section class="booking-travelers-panel hotel-saved-cards-panel" aria-labelledby="saved-cards-title">
+                    <div class="booking-panel-heading">
+                        <div><span class="booking-panel-kicker">PAGAMENTO SEGURO</span><h2 id="saved-cards-title">Cartão salvo</h2></div>
+                        <i class="fas fa-shield-halved booking-panel-icon" aria-hidden="true"></i>
+                    </div>
+                    @if (cards.Count > 0)
+                    {
+                        <div class="hotel-saved-cards" role="radiogroup" aria-label="Selecione um cartão">
+                            @for (var i = 0; i < cards.Count; i++)
+                            {
+                                var card = cards[i];
+                                var isSelected = i == 0;
+                                var cardType = string.IsNullOrWhiteSpace(card.CardType) ? "Cartão" : card.CardType;
+                                var cardIcon = cardType.Equals("Visa", StringComparison.OrdinalIgnoreCase) ? "fa-cc-visa" : cardType.Equals("Mastercard", StringComparison.OrdinalIgnoreCase) ? "fa-cc-mastercard" : cardType.Equals("Amex", StringComparison.OrdinalIgnoreCase) ? "fa-cc-amex" : "fa-credit-card";
+                                <label class="hotel-saved-card @(isSelected ? "is-selected" : "")">
+                                    <input type="radio" name="selectedCardId" value="@card.Id" checked="@(isSelected ? "checked" : null)" required>
+                                    <span class="hotel-card-select" aria-hidden="true"></span>
+                                    <i class="fab @cardIcon hotel-card-brand" aria-hidden="true"></i>
+                                    <span class="hotel-card-number">@cardType ···· @card.LastFourDigits</span>
+                                    <span class="hotel-card-expiry">Vence @card.ExpiryDate</span>
+                                </label>
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="hotel-no-cards"><i class="far fa-credit-card" aria-hidden="true"></i><div><strong>Nenhum cartão salvo</strong><span>Adicione um cartão para habilitar a confirmação da hospedagem.</span></div></div>
+                    }
+                    <button type="button" class="hotel-add-card-button" data-open-card-modal><i class="fas fa-plus" aria-hidden="true"></i> Adicionar cartão</button>
+                </section>
+
+                <button type="submit" class="booking-continue-button hotel-confirm-button" @(!cards.Any() ? "disabled" : null)>Confirmar hospedagem <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+                <p class="hotel-payment-secure-note"><i class="fas fa-lock" aria-hidden="true"></i> Seus dados de pagamento são protegidos.</p>
+            </form>
         </div>
 
-        <aside class="summary-sidebar">
-            <div class="summary-hotel-header">
-                <div class="summary-image">
-                    <img src="@hotelImg" alt="Room">
+        <aside class="booking-summary-column" aria-label="Resumo do pagamento">
+            <section class="booking-summary-panel hotel-payment-summary">
+                <div class="booking-summary-title">
+                    <img src="@hotelImage" alt="Foto de @Model.Name" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=900'">
+                    <div><span>@(Model.Type ?? "Hospedagem")</span><h2>@Model.Name</h2><p>@(Model.Rating > 0 ? $"★ {Model.Rating:F1}" : "Sem avaliações") · @Model.Reviews avaliações</p></div>
                 </div>
-                <div class="summary-meta">
-                    <p class="summary-hotel-name">@Model.Name</p>
-                    <h3>@(ViewBag.RoomType ?? "Superior room - 1 double bed or 2 twin beds")</h3>
-                    <div class="rating">
-                        <span class="badge">@Model.Rating</span>
-                        <span class="label">Very Good</span>
-                        <span class="reviews">54 reviews</span>
-                    </div>
+                <div class="hotel-summary-protection"><i class="fas fa-shield-heart" aria-hidden="true"></i><span>Esta reserva está protegida pela TravelSys.</span></div>
+                <div class="booking-summary-details">
+                    <div><span>Quarto</span><strong>@roomType</strong></div>
+                    <div><span>Estadia</span><strong>@nights @(nights == 1 ? "noite" : "noites")</strong></div>
+                    <div><span>Hóspedes</span><strong>@guests @(guests == 1 ? "hóspede" : "hóspedes")</strong></div>
                 </div>
-            </div>
-
-            <div class="protection-box">
-                Your booking is protected by <strong>golobe</strong>
-            </div>
-
-            <div class="price-details">
-                <h4>Price Details</h4>
-                <div class="price-row">
-                    <span>Base Fare</span>
-                    <span>$@baseFare</span>
+                <div class="booking-price-breakdown">
+                    <h3>Detalhes do preço</h3>
+                    <div><span>R$ @Model.Price.ToString("N2") × @nights @(nights == 1 ? "noite" : "noites")</span><strong>R$ @baseFare.ToString("N2")</strong></div>
+                    <div><span>Desconto</span><strong>R$ 0,00</strong></div>
+                    <div><span>Impostos e taxas</span><strong>R$ @taxes.ToString("N2")</strong></div>
+                    <div><span>Taxa de serviço</span><strong>R$ @serviceFee.ToString("N2")</strong></div>
+                    <div class="booking-price-total"><span>Total da reserva</span><strong>R$ @total.ToString("N2")</strong></div>
                 </div>
-                <div class="price-row">
-                    <span>Discount</span>
-                    <span>$@discount</span>
-                </div>
-                <div class="price-row">
-                    <span>Taxes</span>
-                    <span>$@taxes.ToString("F2")</span>
-                </div>
-                <div class="price-row">
-                    <span>Service Fee</span>
-                    <span>$@serviceFee</span>
-                </div>
-                <div class="price-row total">
-                    <span>Total</span>
-                    <span id="totalPriceDisplay">$@total.ToString("F2")</span>
-                </div>
-            </div>
-
-            <form asp-action="CompletePayment" asp-controller="Hotels" method="post" class="summary-booking-form">
-                <input type="hidden" name="hotelId" value="@Model.Id" />
-                <input type="hidden" name="paymentType" id="selectedPaymentType" value="full" />
-                <input type="hidden" name="roomType" value="@ViewBag.RoomType" />
-                <button type="submit" class="btn-continue btn-confirm-booking">Confirm Booking</button>
-            </form>
+                <div class="hotel-payment-due-now"><span>Pagamento nesta etapa</span><strong id="hotelPaymentDueNow">R$ @total.ToString("N2")</strong></div>
+                <p class="booking-summary-footnote">Você revisará a confirmação da reserva na próxima tela.</p>
+            </section>
         </aside>
     </div>
-</div>
+</main>
 
-<div class="modal-sistema" id="addCardModal">
-    <div class="modal-content">
-        <span class="modal-close" onclick="toggleModal(false)">&times;</span>
-        <h2 class="modal-title-margin">Add a new Card</h2>
-        <form asp-controller="Cards" asp-action="AddCard" method="post">
-            <input type="hidden" name="returnUrl" value="@Context.Request.Path" />
-            <div class="form-group">
-                <label>Card Number</label>
-                <input type="text" name="cardNumber" placeholder="0000 0000 0000 0000" required>
+<div class="hotel-payment-modal" id="addCardModal" aria-hidden="true">
+    <div class="hotel-payment-modal-card" role="dialog" aria-modal="true" aria-labelledby="add-card-title">
+        <button type="button" class="hotel-modal-close" data-close-card-modal aria-label="Fechar">&times;</button>
+        <span class="booking-panel-kicker">PAGAMENTO SEGURO</span>
+        <h2 id="add-card-title">Adicionar cartão</h2>
+        <p class="hotel-modal-description">Salve um cartão para concluir esta reserva.</p>
+        <form asp-controller="Cards" asp-action="AddCard" method="post" class="hotel-add-card-form">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="returnUrl" value="@returnUrl">
+            <label>Número do cartão<input type="text" name="cardNumber" inputmode="numeric" autocomplete="cc-number" placeholder="0000 0000 0000 0000" required></label>
+            <div class="hotel-modal-fields-row">
+                <label>Validade<input type="text" name="expiryDate" autocomplete="cc-exp" placeholder="MM/AA" required></label>
+                <label>Código de segurança<input type="password" name="cvc" inputmode="numeric" autocomplete="cc-csc" placeholder="CVC" required></label>
             </div>
-            <div class="form-row">
-                <div class="form-group">
-                    <label>Expiry Date</label>
-                    <input type="text" name="expiryDate" placeholder="MM/YY" required>
-                </div>
-                <div class="form-group">
-                    <label>CVC</label>
-                    <input type="text" name="cvc" placeholder="123" required>
-                </div>
-            </div>
-            <div class="form-group">
-                <label>Name on Card</label>
-                <input type="text" name="nameOnCard" required>
-            </div>
-            <button type="submit" class="btn-submit btn-add-card-full">Add Card</button>
+            <label>Nome no cartão<input type="text" name="nameOnCard" autocomplete="cc-name" required></label>
+            <label>País ou região<select name="country"><option value="Brazil">Brasil</option><option value="United States">Estados Unidos</option></select></label>
+            <label class="hotel-save-card-option"><input type="checkbox" name="saveCard" value="true" checked required><span>Salvar este cartão com segurança</span></label>
+            <button type="submit" class="booking-continue-button">Salvar cartão</button>
         </form>
     </div>
 </div>
 
 @section Scripts {
-    <script src="~/js/Hotels/hotel-payment.js"></script>
+    <script src="~/js/Hotels/hotel-payment-page.js" asp-append-version="true"></script>
 }
-

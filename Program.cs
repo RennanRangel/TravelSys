@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
@@ -6,8 +6,6 @@ using ProjetoHotelAviao.Models;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
-
-builder.Services.AddControllers();
 
 string mySqlConnection = builder.Configuration.GetConnectionString("DefaultDatabase") 
     ?? throw new InvalidOperationException("Connection string 'DefaultDatabase' not found.");
@@ -50,10 +48,11 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+// Sessão deve vir ANTES de Authentication para estar disponível no pipeline
+app.UseSession();
+
 app.UseAuthentication();
 app.UseAuthorization();
-
-app.UseSession();
 
 app.MapControllerRoute(
     name: "default",

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
@@ -195,7 +195,6 @@ public class AdminController : Controller
         return RedirectToAction("GestaoUsuarios");
     }
 
-    [AllowAnonymous] 
     public async Task<IActionResult> FixDb()
     {
         var results = new List<string>();
@@ -553,6 +552,10 @@ public class AdminController : Controller
         {
             ModelState.AddModelError("NewFlight.GalleryImagesUpload", "You can only upload a maximum of 7 images.");
         }
+        if (model.NewFlight.Frequency == "weekly" && !model.NewFlight.OperatingDayOfWeek.HasValue)
+        {
+            ModelState.AddModelError("NewFlight.OperatingDayOfWeek", "Informe o dia da semana em que o voo opera.");
+        }
         if (model.NewFlight.GalleryImagesUpload != null && model.NewFlight.GalleryImagesUpload.Count > 0 && ModelState.IsValid)
         {
             var galleryPaths = new List<string>();
@@ -580,6 +583,12 @@ public class AdminController : Controller
         ModelState.Remove("NewFlight.Reviews");
         ModelState.Remove("NewFlight.Logo"); 
         ModelState.Remove("NewFlight.MainImage"); 
+        if (!model.NewFlight.ScheduleStartDate.HasValue)
+            ModelState.AddModelError("NewFlight.ScheduleStartDate", "Informe a data da primeira operação do voo.");
+        if (model.NewFlight.SeatCapacity < 1)
+            ModelState.AddModelError("NewFlight.SeatCapacity", "Informe ao menos um assento.");
+        if (model.NewFlight.PetCapacity < 0)
+            ModelState.AddModelError("NewFlight.PetCapacity", "O limite de animais não pode ser negativo.");
        
         foreach (var key in ModelState.Keys.Where(k => k.StartsWith("NewHotel")))
         {
@@ -690,7 +699,7 @@ public class AdminController : Controller
         }
 
         model.Hotels = await _context.Hotels.ToListAsync();
-        return View("GestaoHospedagens", model);
+        return View("CreateHotel", model);
     }
 
     [HttpPost]
@@ -729,7 +738,7 @@ public class AdminController : Controller
     
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateFlight(int id, [Bind("Id,Airline,Logo,From,To,Departure,Arrival,Duration,Stops,Price,MainImage,Policies,Amenities,GalleryImages,LogoUpload,MainImageUpload,GalleryImagesUpload,ImagesToDelete,TripType,FlightClasses,EconomyPrice,BusinessPrice,FirstClassPrice,Status,IsAccessible,Terminal,Frequency")] Flight flight)
+    public async Task<IActionResult> UpdateFlight(int id, [Bind("Id,Airline,Logo,From,To,Departure,Arrival,Duration,Stops,Price,MainImage,Policies,Amenities,GalleryImages,LogoUpload,MainImageUpload,GalleryImagesUpload,ImagesToDelete,TripType,FlightClasses,EconomyPrice,BusinessPrice,FirstClassPrice,Status,IsAccessible,Terminal,Frequency,ScheduleStartDate,OperatingDayOfWeek,SeatCapacity,PetCapacity")] Flight flight)
     {
         if (id != flight.Id)
         {
@@ -741,6 +750,16 @@ public class AdminController : Controller
         flight.To = flight.To?.Trim() ?? string.Empty;
         flight.Departure = flight.Departure?.Trim() ?? string.Empty;
         flight.Arrival = flight.Arrival?.Trim() ?? string.Empty;
+        if (!flight.ScheduleStartDate.HasValue)
+            ModelState.AddModelError("ScheduleStartDate", "Informe a data da primeira operação do voo.");
+        if (flight.SeatCapacity < 1)
+            ModelState.AddModelError("SeatCapacity", "Informe ao menos um assento.");
+        if (flight.PetCapacity < 0)
+            ModelState.AddModelError("PetCapacity", "O limite de animais não pode ser negativo.");
+        if (flight.Frequency == "weekly" && !flight.OperatingDayOfWeek.HasValue)
+        {
+            ModelState.AddModelError("OperatingDayOfWeek", "Informe o dia da semana em que o voo opera.");
+        }
 
         var prices = new List<decimal>();
         if (flight.EconomyPrice.HasValue) prices.Add(flight.EconomyPrice.Value);

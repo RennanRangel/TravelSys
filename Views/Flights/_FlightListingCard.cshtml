@@ -1,0 +1,38 @@
+@model ProjetoHotelAviao.Models.Flight
+@{
+    var travelerCount = ((int?)ViewData["PassengerAdults"] ?? 1) + ((int?)ViewData["PassengerChildren"] ?? 0) + ((int?)ViewData["PassengerInfants"] ?? 0);
+    var selectedDepartureDate = ViewData["SelectedDepartureDate"] as DateTime?;
+    var selectedReturnDate = ViewData["SelectedReturnDate"] as DateTime?;
+    var departureDateValue = selectedDepartureDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var returnDateValue = selectedReturnDate?.ToString("yyyy-MM-dd") ?? string.Empty;
+    var hasReturnTrip = Model.TripType == "Round trip" && selectedReturnDate.HasValue;
+    var priceMultiplier = selectedReturnDate.HasValue ? 2 : 1;
+    var adults = (int?)ViewData["PassengerAdults"] ?? 1;
+    var children = (int?)ViewData["PassengerChildren"] ?? 0;
+    var infants = (int?)ViewData["PassengerInfants"] ?? 0;
+    var pets = (int?)ViewData["PassengerPets"] ?? 0;
+}
+
+<article class="flight-card" id="flight-card-@Model.Id">
+    <div class="flight-card-cover">
+        @if (!string.IsNullOrEmpty(Model.MainImage))
+        {
+            <img src="@Model.MainImage" alt="Aeronave da companhia @Model.Airline" loading="lazy">
+        }
+        else
+        {
+            <div class="flight-cover-placeholder"><i class="fas fa-plane"></i></div>
+        }
+        <a class="flight-card-image-link" asp-controller="Flights" asp-action="Details" asp-route-id="@Model.Id" asp-route-volta="@hasReturnTrip" asp-route-adults="@adults" asp-route-children="@children" asp-route-infants="@infants" asp-route-pets="@pets" asp-route-departureDate="@departureDateValue" asp-route-returnDate="@returnDateValue" aria-label="Ver voo de @Model.From para @Model.To"></a>
+        <span class="flight-airline-chip">@(Model.SeatCapacity <= 0 ? "Disponibilidade a confirmar" : Model.Rating >= 4.5m ? "Preferido dos viajantes" : "Voo disponível")</span>
+        <button class="btn-heart-flight" type="button" aria-label="Salvar voo" title="Salvar">
+            <i class="far fa-heart"></i>
+        </button>
+    </div>
+
+    <div class="flight-card-caption">
+        <a class="flight-card-title" asp-controller="Flights" asp-action="Details" asp-route-id="@Model.Id" asp-route-volta="@hasReturnTrip" asp-route-adults="@adults" asp-route-children="@children" asp-route-infants="@infants" asp-route-pets="@pets" asp-route-departureDate="@departureDateValue" asp-route-returnDate="@returnDateValue">@Model.Airline · @Model.From <i class="fas fa-arrow-right"></i> @Model.To</a>
+        <p>@Model.Departure – @Model.Arrival · @Model.Duration</p>
+        <p>Total para @travelerCount @(travelerCount == 1 ? "passageiro" : "passageiros"): R$ @((Model.Price * travelerCount * priceMultiplier).ToString("N2")) · <i class="fas fa-star"></i> @Model.Rating.ToString("F1")</p>
+    </div>
+</article>

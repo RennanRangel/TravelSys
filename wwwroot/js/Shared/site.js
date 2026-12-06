@@ -7,14 +7,19 @@
 
     btn.addEventListener("click", function (e) {
       e.stopPropagation();
-      wrapper.classList.toggle("open");
+      const isOpen = wrapper.classList.toggle("open");
+      btn.setAttribute("aria-expanded", String(isOpen));
     });
   }
   initDropdown("userDropdownBtnJadoo", "userDropdownMenuJadoo");
   initDropdown("userDropdownBtn", "userDropdownMenu");
+  initDropdown("userDropdownBtnFlight", "userDropdownMenuFlight");
+  initDropdown("userDropdownBtnHotel", "userDropdownMenuHotel");
+  initDropdown("userDropdownBtnAccount", "userDropdownMenuAccount");
   document.addEventListener("click", function () {
     document.querySelectorAll(".user-dropdown.open").forEach(function (el) {
       el.classList.remove("open");
+      el.querySelector('[aria-expanded="true"]')?.setAttribute("aria-expanded", "false");
     });
   });
 });

@@ -1,4 +1,4 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -19,8 +19,11 @@ public class CardsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> AddCard(string cardNumber, string expiryDate, string cvc, string nameOnCard, string country, bool saveCard, string returnUrl)
+    public async Task<IActionResult> AddCard(string cardNumber, string expiryDate, string nameOnCard, string country, bool saveCard, string returnUrl)
     {
+        // CVC removido do parâmetro — nunca deve ser recebido/persistido pelo servidor.
+        // Em produção, o processamento do pagamento deve ser feito via gateway (Stripe, PagSeguro, etc.)
+
         if (!saveCard)
         {
             TempData["Error"] = "Card not saved: 'Securely save' checkbox was not checked.";
@@ -34,15 +37,25 @@ public class CardsController : Controller
             return Unauthorized();
         }
 
+        // Validação básica do número do cartão
+        var cleanNumber = cardNumber?.Replace(" ", "").Replace("-", "") ?? "";
+        if (cleanNumber.Length < 4)
+        {
+            TempData["Error"] = "Invalid card number.";
+            return Redirect(returnUrl);
+        }
+
+        // Salvar APENAS os últimos 4 dígitos — nunca o número completo
+        var lastFour = cleanNumber.Substring(cleanNumber.Length - 4);
+
         var card = new UserCard
         {
             UserId = userId,
-            CardNumber = cardNumber, 
+            LastFourDigits = lastFour,
             ExpiryDate = expiryDate,
-            CVC = cvc,
             CardHolderName = nameOnCard,
             Country = country,
-            CardType = GetCardType(cardNumber)
+            CardType = GetCardType(cleanNumber)
         };
 
         try
@@ -79,6 +92,7 @@ public class CardsController : Controller
     {
         if (number.StartsWith("4")) return "Visa";
         if (number.StartsWith("5")) return "Mastercard";
+        if (number.StartsWith("3")) return "Amex";
         return "Visa"; 
     }
 }

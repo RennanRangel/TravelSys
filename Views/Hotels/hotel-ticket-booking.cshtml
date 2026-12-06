@@ -1,119 +1,118 @@
-﻿@model ProjetoHotelAviao.Models.HotelBooking
+@model ProjetoHotelAviao.Models.HotelBooking
+@using System.Globalization
 @{
-    ViewData["Title"] = "Reservation Confirmed - Travel";
     var hotel = Model.Hotel;
+    var hotelName = string.IsNullOrWhiteSpace(hotel?.Name) ? "Hospedagem" : hotel.Name;
+    var hotelLocation = string.Join(", ", new[] { hotel?.Location, hotel?.Region, hotel?.Country }.Where(value => !string.IsNullOrWhiteSpace(value)));
+    var hotelImage = !string.IsNullOrWhiteSpace(hotel?.MainImage) &&
+                     !hotel.MainImage.Contains("flight", StringComparison.OrdinalIgnoreCase) &&
+                     !hotel.MainImage.Contains("A380", StringComparison.OrdinalIgnoreCase)
+        ? hotel.MainImage
+        : "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=900";
+    var guestName = string.IsNullOrWhiteSpace(Model.UserName) ? Model.UserEmail : Model.UserName;
+    var guestAvatarName = System.Net.WebUtility.UrlEncode(guestName ?? "Hóspede");
+    var reservationCode = string.IsNullOrWhiteSpace(Model.ReservationNumber) ? $"RES{Model.Id:D8}" : Model.ReservationNumber;
+    var bookingStatus = string.IsNullOrWhiteSpace(Model.Status) ? "Confirmada" : Model.Status;
+    var checkInTime = string.IsNullOrWhiteSpace(hotel?.CheckIn) ? "Consulte a hospedagem" : hotel.CheckIn;
+    var checkOutTime = string.IsNullOrWhiteSpace(hotel?.CheckOut) ? "Consulte a hospedagem" : hotel.CheckOut;
+    var mapUrl = !string.IsNullOrWhiteSpace(hotel?.MapUrl)
+        ? hotel.MapUrl
+        : $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString(hotelLocation)}";
+    var nights = Math.Max(1, Model.Nights);
+}
+@{
+    ViewData["Title"] = $"Reserva {reservationCode} - TravelSys";
 }
 
 @section Styles {
-    <link rel="stylesheet" href="~/css/Hotels/hotel-ticket.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Flights/flight-ticket.css" asp-append-version="true">
+    <link rel="stylesheet" href="~/css/Hotels/hotel-ticket-page.css" asp-append-version="true">
 }
 
-<div class="main-container">
-    <div class="breadcrumbs">
-        <a href="#">Turkey</a> <i class="fas fa-chevron-right"></i>
-        <a href="#">Istanbul</a> <i class="fas fa-chevron-right"></i>
-        <span>@hotel?.Name</span>
-    </div>
+<main class="main-container hotel-ticket-page">
+    <nav class="breadcrumbs" aria-label="Navegação estrutural">
+        <a asp-controller="Hotels" asp-action="Listing">Hospedagens</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <a asp-controller="Hotels" asp-action="Details" asp-route-id="@Model.HotelId">@hotelName</a>
+        <i class="fas fa-chevron-right" aria-hidden="true"></i>
+        <span>Comprovante</span>
+    </nav>
 
-    <div class="ticket-card">
-        <div class="ticket-left">
-            <div class="ticket-date">
-                <strong>@Model.CheckIn.ToString("ddd, MMM d")</strong>
-                <span>Check-In</span>
+    <header class="confirmation-header hotel-ticket-header">
+        <div class="header-left">
+            <span class="hotel-ticket-eyebrow"><i class="fas fa-circle-check" aria-hidden="true"></i> RESERVA @bookingStatus.ToUpperInvariant()</span>
+            <h1>@hotelName</h1>
+            <div class="location-box"><i class="fas fa-map-marker-alt" aria-hidden="true"></i><span>@hotelLocation</span></div>
+        </div>
+        <div class="header-right">
+            <span class="price">R$ @Model.TotalPrice.ToString("N2")</span>
+            <span class="hotel-ticket-price-caption">Total da estadia · @nights @(nights == 1 ? "noite" : "noites")</span>
+            <div class="actions">
+                <button class="btn-share" type="button" data-share-reservation aria-label="Compartilhar reserva" title="Compartilhar"><i class="fas fa-share-alt" aria-hidden="true"></i></button>
+                <button class="btn-download" type="button" data-print-reservation><i class="fas fa-download" aria-hidden="true"></i> Baixar comprovante</button>
             </div>
-            <div class="ticket-timeline">
+        </div>
+    </header>
+
+    <section class="boarding-pass-container hotel-reservation-pass" aria-label="Comprovante da reserva">
+        <div class="pass-timeline hotel-stay-timeline">
+            <div class="time-block">
+                <span class="time">@Model.CheckIn.ToString("dd/MM/yyyy")</span>
+                <span class="airport">Check-in</span>
+            </div>
+            <div class="path-vertical">
                 <div class="line"></div>
-                <i class="fas fa-bed"></i>
+                <i class="fas fa-bed" aria-hidden="true"></i>
                 <div class="line"></div>
             </div>
-            <div class="ticket-date">
-                <strong>@Model.CheckOut.ToString("ddd, MMM d")</strong>
-                <span>Check-Out</span>
+            <div class="time-block">
+                <span class="time">@Model.CheckOut.ToString("dd/MM/yyyy")</span>
+                <span class="airport">Check-out</span>
             </div>
         </div>
 
-        <div class="ticket-center">
-            <div class="guest-profile-header">
-                <div class="guest-info-box">
-                    <img src="https://ui-avatars.com/api/?name=@(Model.UserName ?? Model.UserEmail)&background=fff&color=8DD3BB" alt="Guest" class="guest-avatar">
-                    <h3>@(Model.UserName ?? "James Doe")</h3>
+        <div class="pass-main">
+            <div class="pass-ticket-header">
+                <div class="passenger-info">
+                    <div class="profile-pic"><img src="https://ui-avatars.com/api/?name=@guestAvatarName&background=ffffff&color=438e74&bold=true" alt=""></div>
+                    <div class="name-id"><h3>@guestName</h3><span>Hóspede principal · Reserva @reservationCode</span></div>
                 </div>
-                <div class="room-type-tag">
-                    @Model.RoomType
-                </div>
+                <div class="class-badge hotel-room-badge"><span>@Model.RoomType</span></div>
             </div>
 
-            <div class="ticket-info-grid">
-                <div class="info-item-ticket">
-                    <div class="icon-box"><i class="fas fa-clock"></i></div>
-                    <div class="text-wrap">
-                        <span class="label">Check-In time</span>
-                        <span class="value">12:00pm</span>
-                    </div>
-                </div>
-                <div class="info-item-ticket">
-                    <div class="icon-box"><i class="fas fa-clock"></i></div>
-                    <div class="text-wrap">
-                        <span class="label">Check-Out time</span>
-                        <span class="value">11:30pm</span>
-                    </div>
-                </div>
-                <div class="info-item-ticket">
-                    <div class="icon-box"><i class="fas fa-door-open"></i></div>
-                    <div class="text-wrap">
-                        <span class="label">Room no.</span>
-                        <span class="value">On arrival</span>
-                    </div>
-                </div>
+            <div class="pass-ticket-details hotel-ticket-details">
+                <div class="detail-item"><div class="icon-circle"><i class="far fa-calendar-check" aria-hidden="true"></i></div><div class="text"><label>Check-in</label><span>@Model.CheckIn.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"))</span></div></div>
+                <div class="detail-item"><div class="icon-circle"><i class="far fa-calendar-minus" aria-hidden="true"></i></div><div class="text"><label>Check-out</label><span>@Model.CheckOut.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("pt-BR"))</span></div></div>
+                <div class="detail-item"><div class="icon-circle"><i class="far fa-clock" aria-hidden="true"></i></div><div class="text"><label>Horário de entrada</label><span>@checkInTime</span></div></div>
+                <div class="detail-item"><div class="icon-circle"><i class="far fa-clock" aria-hidden="true"></i></div><div class="text"><label>Horário de saída</label><span>@checkOutTime</span></div></div>
             </div>
 
-            <div class="ticket-barcode-section">
-                <span>RESERVATION CODE</span>
-                <h4>@Model.ReservationNumber</h4>
-                <div class="barcode-wrap barcode-container">
-                    <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/11/Barcode_EAN8_example.svg/1200px-Barcode_EAN8_example.svg.png" 
-                         alt="Barcode" 
-                         class="barcode-image-full">
-                </div>
+            <div class="pass-ticket-footer hotel-ticket-footer">
+                <div class="airline-code hotel-reservation-code"><span>CÓDIGO DA RESERVA</span><h2>@reservationCode</h2></div>
+                <div class="barcode-area" role="img" aria-label="Código visual da reserva @reservationCode"></div>
             </div>
         </div>
 
-        <div class="ticket-right">
-            <div class="hotel-branding">
-                <p class="branding-label-top">HOTEL BRAND</p>
-                <h2>@hotel?.Name.Split(' ')[0]</h2>
-                <p class="branding-label-bottom">ISTANBUL</p>
-            </div>
-        </div>
-    </div>
+        <aside class="pass-map-side hotel-ticket-photo">
+            <img src="@hotelImage" alt="Foto de @hotelName" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=900'">
+            <div class="hotel-ticket-photo-overlay"><span>@(hotel?.Type ?? "Hospedagem")</span><strong>@hotelName</strong><a href="@mapUrl" target="_blank" rel="noopener noreferrer"><i class="fas fa-location-arrow" aria-hidden="true"></i> Ver localização</a></div>
+        </aside>
 
-    <section class="terms-footer">
-        <h2>Terms and Conditions</h2>
-        
-        <div class="terms-block">
-            <h3>Payments</h3>
-            <ul>
-                <li>If you are purchasing your ticket using a debit or credit card via the Website, we will process these payments via the automated secure common payment gateway which will be subject to fraud screening purposes.</li>
-                <li>If you do not supply the correct card billing address and/or cardholder information, your booking will not be confirmed...</li>
-                <li>Golobe may require the card holder to provide additional payment verification upon request...</li>
-            </ul>
-        </div>
-
-        <div class="terms-block">
-            <h3>Contact Us</h3>
-            <p>If you have any questions about our Website or our Terms of Use, please contact:</p>
-            <p>
-                Golobe Group Q.C.S.C<br>
-                Golobe Tower<br>
-                P.O. Box 22550<br>
-                Doha, State of Qatar
-            </p>
-            <p>Further contact details can be found at <a href="#" class="help-link-color">golobe.com/help</a></p>
-        </div>
+        <div class="pass-label-side hotel-ticket-label"><span class="pass-label-text">ESTADIA</span></div>
     </section>
-</div>
+
+    <section class="terms-conditions-container hotel-ticket-terms">
+        <h2>Informações da hospedagem</h2>
+        <div class="hotel-ticket-terms-grid">
+            <article class="hotel-ticket-term-card"><span class="hotel-ticket-term-icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></span><div><h3>Datas da estadia</h3><p>Você ficará por @nights @(nights == 1 ? "noite" : "noites"). Confira os horários de check-in e check-out informados pela hospedagem.</p></div></article>
+            <article class="hotel-ticket-term-card"><span class="hotel-ticket-term-icon"><i class="fas fa-credit-card" aria-hidden="true"></i></span><div><h3>Pagamento</h3><p>Total da reserva: <strong>R$ @Model.TotalPrice.ToString("N2")</strong>. Forma registrada: @(Model.PaymentType == "part" ? "pagamento dividido" : "pagamento integral").</p></div></article>
+            <article class="hotel-ticket-term-card"><span class="hotel-ticket-term-icon"><i class="fas fa-circle-info" aria-hidden="true"></i></span><div><h3>Apresente o comprovante</h3><p>Tenha este código de reserva e um documento de identificação disponíveis ao chegar à hospedagem.</p></div></article>
+        </div>
+        <div class="hotel-ticket-contact"><span>Precisa de ajuda com sua estadia?</span><a asp-controller="Account" asp-action="Index" asp-route-tab="bookings">Consulte suas viagens <i class="fas fa-arrow-right" aria-hidden="true"></i></a></div>
+    </section>
+</main>
 
 @section Scripts {
-    
+    <script src="~/js/Hotels/hotel-ticket-page.js" asp-append-version="true"></script>
 }
-

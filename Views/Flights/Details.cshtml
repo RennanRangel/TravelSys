@@ -37,10 +37,22 @@
 
     var voltaSel = Context.Request.Query["volta"].FirstOrDefault();
     var multiplier = (Model.TripType == "Round trip" && (voltaSel == null || voltaSel == "true")) ? 2 : 1;
-    var displayPrice = Model.Price * multiplier;
+    var adultsCount = (int?)ViewData["PassengerAdults"] ?? 1;
+    var childrenCount = (int?)ViewData["PassengerChildren"] ?? 0;
+    var infantsCount = (int?)ViewData["PassengerInfants"] ?? 0;
+    var selectedDepartureDate = ViewData["SelectedDepartureDate"] as DateTime?;
+    var selectedReturnDate = ViewData["SelectedReturnDate"] as DateTime?;
+    var travelerCount = adultsCount + childrenCount + infantsCount;
+    var displayPrice = Model.Price * multiplier * travelerCount;
+    var selectedFlightClass = Model.EconomyPrice.HasValue
+        ? "Economica"
+        : Model.BusinessPrice.HasValue
+            ? "Executiva"
+            : "Primeira Classe";
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/Flights/flights-listing.css" asp-append-version="true">
     <link rel="stylesheet" href="/css/Flights/flight-details.css" asp-append-version="true">
 }
 
@@ -67,25 +79,6 @@
                 <span class="rating-badge">@(Model.Rating > 0 ? Model.Rating.ToString("F1") : "4.8")</span>
                 <span class="rating-label">Muito Bom</span>
                 <span class="rating-reviews">(@Model.Reviews avaliações)</span>
-            </div>
-        </div>
-        
-        <div class="header-right">
-            <div class="price-box">
-                <span class="price-prefix">A partir de</span>
-                <span class="price" id="flight-price-display">R$ @displayPrice.ToString("N2")</span>
-                <span class="unit">@(multiplier == 2 ? "ida e volta" : "por trecho")</span>
-            </div>
-            
-            <div class="action-buttons">
-                <button class="btn-icon favorite" title="Salvar"><i class="far fa-heart"></i></button>
-                <button class="btn-icon share" title="Compartilhar"><i class="fas fa-share-alt"></i></button>
-                
-                <form asp-action="Booking" asp-route-id="@Model.Id" method="get" class="form-inline-block">
-                    <input type="hidden" name="volta" value="@(multiplier == 2 ? "true" : "false")" />
-                    <input type="hidden" name="flightClass" id="flightClassInput" value="Economica" />
-                    <button type="submit" class="btn-book-now">Reservar agora</button>
-                </form>
             </div>
         </div>
     </div>
@@ -118,7 +111,7 @@
                 @if (Model.EconomyPrice.HasValue)
                 {
                     <label class="class-radio-option">
-                        <input type="radio" name="flight-class" value="@Model.EconomyPrice.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" @(firstChecked ? "checked" : "") onchange="updateFlightPrice(this.value, 'Recursos do Voo em Classe Econômica', 'Economica', @multiplier)">
+                        <input type="radio" name="flight-class" value="@Model.EconomyPrice.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" @(firstChecked ? "checked" : "") onchange="updateFlightPrice(this.value, 'Recursos do Voo em Classe Econômica', 'Economica', @multiplier, @travelerCount)">
                         <span>Econômica</span>
                     </label>
                     firstChecked = false;
@@ -126,7 +119,7 @@
                 @if (Model.BusinessPrice.HasValue)
                 {
                     <label class="class-radio-option">
-                        <input type="radio" name="flight-class" value="@Model.BusinessPrice.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" @(firstChecked ? "checked" : "") onchange="updateFlightPrice(this.value, 'Recursos do Voo em Classe Executiva', 'Executiva', @multiplier)">
+                        <input type="radio" name="flight-class" value="@Model.BusinessPrice.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" @(firstChecked ? "checked" : "") onchange="updateFlightPrice(this.value, 'Recursos do Voo em Classe Executiva', 'Executiva', @multiplier, @travelerCount)">
                         <span>Executiva</span>
                     </label>
                     firstChecked = false;
@@ -134,7 +127,7 @@
                 @if (Model.FirstClassPrice.HasValue)
                 {
                     <label class="class-radio-option">
-                        <input type="radio" name="flight-class" value="@Model.FirstClassPrice.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" @(firstChecked ? "checked" : "") onchange="updateFlightPrice(this.value, 'Recursos do Voo em Primeira Classe', 'Primeira Classe', @multiplier)">
+                        <input type="radio" name="flight-class" value="@Model.FirstClassPrice.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)" @(firstChecked ? "checked" : "") onchange="updateFlightPrice(this.value, 'Recursos do Voo em Primeira Classe', 'Primeira Classe', @multiplier, @travelerCount)">
                         <span>Primeira Classe</span>
                     </label>
                 }
@@ -352,6 +345,54 @@
                 </div>
             }
         </div>
+    </section>
+
+    <section class="booking-summary-section" aria-labelledby="booking-summary-title">
+        <div class="booking-summary-heading">
+            <span class="booking-summary-eyebrow">ÚLTIMA ETAPA</span>
+            <h2 id="booking-summary-title">Confira sua viagem</h2>
+            <p>Revise os detalhes e siga para a reserva.</p>
+        </div>
+        <aside class="flight-booking-card" aria-label="Resumo da reserva">
+            <div class="booking-card-topline">
+                <div class="booking-total">
+                    <span>Total</span>
+                    <strong>R$ <span id="flight-price-display">@displayPrice.ToString("N2")</span></strong>
+                </div>
+                <div class="booking-card-quick-actions">
+                    <button class="btn-icon favorite" type="button" title="Salvar voo" aria-label="Salvar voo"><i class="far fa-heart"></i></button>
+                    <button class="btn-icon share" type="button" title="Compartilhar voo" aria-label="Compartilhar voo"><i class="fas fa-share-alt"></i></button>
+                </div>
+            </div>
+            <p class="booking-card-price-note">@(multiplier == 2 ? "Ida e volta" : "Só ida") · @travelerCount @(travelerCount == 1 ? "passageiro" : "passageiros")</p>
+
+            <div class="booking-card-travel-dates">
+                <div><span>IDA</span><strong id="bookingDepartureDate">@(selectedDepartureDate?.ToString("dd/MM/yyyy") ?? "Data não selecionada")</strong></div>
+                @if (multiplier == 2)
+                {
+                    <div><span>VOLTA</span><strong id="bookingReturnDate">@(selectedReturnDate?.ToString("dd/MM/yyyy") ?? "Data não selecionada")</strong></div>
+                }
+            </div>
+
+            <div class="booking-card-guests">
+                <span>PASSAGEIROS</span>
+                <strong id="bookingPassengers">@adultsCount @(adultsCount == 1 ? "adulto" : "adultos")@(childrenCount > 0 ? $", {childrenCount} {(childrenCount == 1 ? "criança" : "crianças")}" : "")@(infantsCount > 0 ? $", {infantsCount} {(infantsCount == 1 ? "bebê" : "bebês")}" : "")</strong>
+            </div>
+
+            <p class="booking-card-policy"><i class="fas fa-info-circle"></i> Consulte as regras de cancelamento desta tarifa.</p>
+            <form asp-action="Booking" asp-route-id="@Model.Id" method="get" class="booking-card-form">
+                <input type="hidden" name="flightClass" id="flightClassInput" value="@selectedFlightClass" />
+                <input type="hidden" name="adults" id="bookingAdultsInput" value="@adultsCount" />
+                <input type="hidden" name="children" id="bookingChildrenInput" value="@childrenCount" />
+                <input type="hidden" name="infants" id="bookingInfantsInput" value="@infantsCount" />
+                <input type="hidden" name="pets" id="bookingPetsInput" value="@(ViewData["PassengerPets"] ?? 0)" />
+                <input type="hidden" name="departureDate" id="bookingDepartureDateInput" value="@(selectedDepartureDate?.ToString("yyyy-MM-dd") ?? "")" />
+                <input type="hidden" name="returnDate" id="bookingReturnDateInput" value="@(selectedReturnDate?.ToString("yyyy-MM-dd") ?? "")" />
+                <input type="hidden" name="volta" value="@(multiplier == 2 ? "true" : "false")" />
+                <button type="submit" class="btn-book-now">Reservar</button>
+            </form>
+            <p class="booking-card-payment-note">Você ainda não será cobrado</p>
+        </aside>
     </section>
 
 </div>

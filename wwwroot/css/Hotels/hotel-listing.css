@@ -6,6 +6,72 @@
     font-family: 'Montserrat', sans-serif;
 }
 
+/* Cabeçalho compartilhado com a listagem de voos; apenas a busca é específica de hotéis. */
+.hotel-listing-search-row { align-items: center; display: flex; justify-content: center; min-height: 112px; padding: 10px 20px 26px; }
+.hotel-listing-search-row .listing-search-bar { margin: 0; max-width: 850px; width: 100%; }
+.hotel-listing-search-form { align-items: center; border-radius: 40px; display: flex; gap: 0; min-height: 64px; padding: 4px 5px 4px 8px; }
+.hotel-search-display { background: transparent; border: 0; color: #717171; cursor: pointer; font: inherit; font-size: 13px; line-height: 1.4; outline: 0; padding: 0; text-align: left; width: 100%; }
+.hotel-listing-header .hotel-guests-picker { left: auto; right: -85px; transform: none; }
+.hotel-listing-header .hotel-date-picker { top: 82px; }
+.hotel-listing-header .hotel-date-picker .calendar-toolbar { top: 28px; }
+
+.hotel-listing-section { margin: 30px 0 38px; min-width: 0; }
+.hotel-recent-section { margin: 0 0 34px; }
+.hotel-recent-section h2 { color: #2b2b2b; font-size: clamp(19px, 1.5vw, 22px); font-weight: 700; letter-spacing: -.035em; margin: 0 0 14px; }
+.hotel-recent-grid { display: grid; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.hotel-recent-card { align-items: center; background: #fff; border: 1px solid #eee; border-radius: 18px; box-shadow: 0 5px 20px rgba(0,0,0,.08); color: inherit; display: flex; gap: 14px; min-height: 100px; padding: 16px 18px; text-decoration: none; }
+.hotel-recent-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,.12); color: inherit; }
+.hotel-recent-card > img, .hotel-recent-icon { border: 1px solid #eee; border-radius: 11px; flex: 0 0 58px; height: 58px; object-fit: cover; width: 58px; }
+.hotel-recent-icon { align-items: center; background: #fff1f4; color: #e91450; display: flex; font-size: 21px; justify-content: center; }
+.hotel-recent-copy { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.hotel-recent-copy > span { color: #717171; font-size: 12px; }
+.hotel-recent-copy > span i { font-size: 10px; margin-right: 3px; }
+.hotel-recent-copy strong { color: #222; font-size: 14px; margin: 2px 0; }
+.hotel-recent-copy strong span { color: #717171; font-weight: 500; }
+.hotel-recent-copy strong > i { color: #777; font-size: 11px; }
+.hotel-listing-section-heading { align-items: center; display: flex; justify-content: space-between; margin-bottom: 16px; }
+.hotel-listing-section-heading h2 { color: #292929; font-size: 21px; font-weight: 650; margin: 0; }
+.hotel-listing-result-count { color: #717171; font-size: 13px; }
+.hotel-carousel-controls { display: flex; gap: 8px; }
+.hotel-carousel-controls button { align-items: center; background: #f5f5f5; border: 0; border-radius: 50%; color: #333; display: flex; height: 32px; justify-content: center; width: 32px; }
+.hotel-carousel-controls button:hover { background: #e9e9e9; }
+.hotel-listing-track { display: flex; gap: 16px; overflow-x: auto; padding: 0 0 5px; scrollbar-width: none; scroll-behavior: smooth; }
+.hotel-listing-track::-webkit-scrollbar { display: none; }
+.hotel-listing-card { background: transparent; border: 0; flex: 0 0 300px; min-width: 0; }
+.hotel-listing-cover { background: #f3f3f3; border-radius: 18px; height: 270px; overflow: hidden; position: relative; }
+.hotel-listing-cover > img { height: 100%; object-fit: cover; width: 100%; }
+.hotel-listing-placeholder { align-items: center; color: #aaa; display: flex; font-size: 38px; height: 100%; justify-content: center; }
+.hotel-listing-image-link { inset: 0; position: absolute; z-index: 1; }
+.hotel-listing-badge { background: rgba(255,255,255,.94); border-radius: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.14); color: #222; font-size: 11px; left: 11px; padding: 7px 10px; position: absolute; top: 11px; z-index: 2; }
+.hotel-listing-favorite { background: transparent; border: 0; color: #fff; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); font-size: 23px; padding: 0; position: absolute; right: 12px; top: 9px; z-index: 2; }
+.hotel-listing-favorite.is-favorite { color: #e91450; }
+.hotel-listing-accessible { background: #fff; border-radius: 50%; bottom: 10px; color: #333; height: 30px; line-height: 30px; position: absolute; right: 10px; text-align: center; width: 30px; z-index: 2; }
+.hotel-listing-caption { display: flex; flex-direction: column; gap: 2px; padding: 8px 3px 0; }
+.hotel-listing-title { color: #252525; font-size: 13px; font-weight: 600; overflow: hidden; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.hotel-listing-title:hover { color: #252525; text-decoration: underline; }
+.hotel-listing-caption p { color: #717171; font-size: 12px; line-height: 1.4; margin: 0; }
+.hotel-listing-caption p:last-child i { color: #222; font-size: 10px; }
+.hotel-listing-empty { align-items: center; color: #717171; display: flex; flex-direction: column; gap: 10px; min-height: 180px; justify-content: center; width: 100%; }
+.hotel-listing-empty i { font-size: 30px; }
+.hotel-listing-empty p { margin: 0; }
+.hotel-listing-empty a { color: #222; font-weight: 600; }
+.listing-page .category-tabs-bar, .listing-page .listing-sidebar,
+.listing-page .listing-search-bar, .listing-page .results-info,
+.listing-page .property-grid { display: none; }
+.listing-page .listing-layout { align-items: flex-start; gap: 24px; margin: 0 auto; max-width: 1600px; padding: 30px clamp(20px, 2.6vw, 48px) 48px; }
+.listing-page .listing-main { width: 100%; }
+
+@media (max-width: 700px) {
+    .hotel-listing-search-row { min-height: auto; padding: 12px 14px 18px; }
+    .hotel-listing-header .hotel-guests-picker { left: auto; right: -12px; }
+    .hotel-listing-section { margin: 24px 0 30px; }
+    .hotel-listing-section-heading h2 { font-size: 18px; }
+    .hotel-listing-card { flex-basis: 92vw; max-width: calc(100vw - 32px); }
+    .hotel-listing-cover { height: min(78vw, 280px); }
+    .hotel-recent-grid { grid-template-columns: 1fr; }
+    .listing-layout { padding: 22px 16px 36px; }
+}
+
 .category-tabs-bar {
     position: sticky;
     top: 64px;

@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProjetoHotelAviao.Data;
@@ -28,7 +28,7 @@ public class FlightsController : Controller
 
     [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Listing(string sortOrder, int? pageNumber, int? minPrice, int? maxPrice, int? minTime, int? maxTime, int[] rating, string[] airlines, string[] tripType, string? route)
+    public async Task<IActionResult> Listing(string sortOrder, int? pageNumber, int? minPrice, int? maxPrice, int? minTime, int? maxTime, int[] rating, string[] airlines, string[] tripType, string? route, DateTime? departureDate, DateTime? returnDate, int? flexibleDays, int adults = 1, int children = 0, int infants = 0, int pets = 0)
     {
         ViewData["CurrentSort"] = sortOrder;
         ViewData["MinPrice"] = minPrice;
@@ -37,22 +37,54 @@ public class FlightsController : Controller
         ViewData["MaxTime"] = maxTime;
         ViewData["SelectedRatings"] = rating;
         ViewData["SelectedAirlines"] = airlines;
-        ViewData["SelectedTripTypes"] = tripType;
+        var selectedTripTypes = tripType?.Where(value => !string.IsNullOrWhiteSpace(value)).ToArray() ?? Array.Empty<string>();
+        ViewData["SelectedTripTypes"] = selectedTripTypes;
         ViewData["SearchRoute"] = route;
+        ViewData["SelectedDepartureDate"] = departureDate;
+        ViewData["SelectedReturnDate"] = returnDate;
+        ViewData["SelectedFlexibleDays"] = flexibleDays ?? 0;
+        var passengerAdults = Math.Clamp(adults, 1, 9);
+        var passengerChildren = Math.Clamp(children, 0, 9);
+        var passengerInfants = Math.Clamp(infants, 0, 9);
+        var passengerPets = Math.Clamp(pets, 0, 9);
+        ViewData["PassengerAdults"] = passengerAdults;
+        ViewData["PassengerChildren"] = passengerChildren;
+        ViewData["PassengerInfants"] = passengerInfants;
+        ViewData["PassengerPets"] = passengerPets;
+        var requestedPassengerCount = passengerAdults + passengerChildren + passengerInfants;
+        var requestedPetCount = passengerPets;
         
         var query = _context.Flights.AsNoTracking();
 
-        ViewData["AvailableCities"] = await _context.Flights
-            .Where(f => !string.IsNullOrEmpty(f.From))
-            .Select(f => f.From)
-            .Union(_context.Flights.Where(f => !string.IsNullOrEmpty(f.To)).Select(f => f.To))
-            .Distinct()
+        ViewData["AvailableFlightRoutes"] = await _context.Flights
+            .AsNoTracking()
+            .Where(f => !string.IsNullOrEmpty(f.From) && !string.IsNullOrEmpty(f.To))
+            .GroupBy(f => new { f.From, f.To })
+            .Select(group => new ProjetoHotelAviao.Models.ViewModels.FlightRouteSuggestionViewModel
+            {
+                Origin = group.Key.From,
+                Destination = group.Key.To,
+                FlightCount = group.Count()
+            })
+            .OrderByDescending(routeSuggestion => routeSuggestion.FlightCount)
+            .ThenBy(routeSuggestion => routeSuggestion.Origin)
+            .ThenBy(routeSuggestion => routeSuggestion.Destination)
             .ToListAsync();
 
         if (!string.IsNullOrEmpty(route))
         {
-            var r = route.Trim().ToLower();
-            query = query.Where(f => f.From.ToLower().Contains(r) || f.To.ToLower().Contains(r) || f.Airline.ToLower().Contains(r));
+            var routeParts = route.Split('→', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (routeParts.Length == 2)
+            {
+                var origin = routeParts[0].ToLower();
+                var destination = routeParts[1].ToLower();
+                query = query.Where(f => f.From.ToLower().Contains(origin) && f.To.ToLower().Contains(destination));
+            }
+            else
+            {
+                var searchTerm = route.Trim().ToLower();
+                query = query.Where(f => f.From.ToLower().Contains(searchTerm) || f.To.ToLower().Contains(searchTerm) || f.Airline.ToLower().Contains(searchTerm));
+            }
         }
 
         if (minPrice.HasValue) query = query.Where(f => f.Price >= (decimal)minPrice.Value);
@@ -65,14 +97,126 @@ public class FlightsController : Controller
         }
 
         if (airlines != null && airlines.Length > 0) query = query.Where(f => airlines.Contains(f.Airline));
-        if (tripType != null && tripType.Length > 0) query = query.Where(f => tripType.Contains(f.TripType));
+
+        if (departureDate.HasValue && returnDate.HasValue && returnDate.Value.Date < departureDate.Value.Date)
+        {
+            returnDate = null;
+            ViewData["SelectedReturnDate"] = null;
+        }
+
+        if (returnDate.HasValue)
+        {
+            query = query.Where(f => f.TripType == "Round trip");
+        }
+
+        if (departureDate.HasValue)
+        {
+            var selectedDepartureDate = departureDate.Value.Date;
+            var selectedWeekday = (int)selectedDepartureDate.DayOfWeek;
+            query = query.Where(f => !f.ScheduleStartDate.HasValue ||
+                (f.ScheduleStartDate.Value.Date <= selectedDepartureDate &&
+                 (f.Frequency == "daily" ||
+                  (f.Frequency == "weekly" && f.OperatingDayOfWeek == selectedWeekday) ||
+                  ((f.Frequency == "custom" || string.IsNullOrEmpty(f.Frequency)) && f.ScheduleStartDate.Value.Date == selectedDepartureDate))));
+        }
+
+        if (returnDate.HasValue)
+        {
+            var selectedReturnDate = returnDate.Value.Date;
+            var returnWeekday = (int)selectedReturnDate.DayOfWeek;
+            query = query.Where(f => !f.ScheduleStartDate.HasValue ||
+                (f.ScheduleStartDate.Value.Date <= selectedReturnDate &&
+                 (f.Frequency == "daily" ||
+                  (f.Frequency == "weekly" && f.OperatingDayOfWeek == returnWeekday) ||
+                  ((f.Frequency == "custom" || string.IsNullOrEmpty(f.Frequency)) && f.ScheduleStartDate.Value.Date == selectedReturnDate))));
+        }
+
+        // Keep legacy flights visible while their seat capacity is not registered yet.
+        query = query.Where(f => f.SeatCapacity <= 0 || f.SeatCapacity >= requestedPassengerCount);
+        if (departureDate.HasValue)
+        {
+            var seatDate = departureDate.Value.Date;
+            query = query.Where(f => f.SeatCapacity <= 0 || f.SeatCapacity -
+                (_context.Bookings.Where(booking => booking.FlightId == f.Id && booking.Status != "Cancelled" &&
+                        (booking.TravelDate == seatDate || booking.ReturnTravelDate == seatDate))
+                    .Sum(booking => (int?)booking.PassengerCount) ?? 0) >= requestedPassengerCount);
+        }
+
+        if (requestedPetCount > 0)
+        {
+            query = query.Where(f => f.PetCapacity >= requestedPetCount);
+            if (departureDate.HasValue)
+            {
+                var petDepartureDate = departureDate.Value.Date;
+                query = query.Where(f => f.PetCapacity -
+                    (_context.Bookings.Where(booking => booking.FlightId == f.Id && booking.Status != "Cancelled" &&
+                            (booking.TravelDate == petDepartureDate || booking.ReturnTravelDate == petDepartureDate))
+                        .Sum(booking => (int?)booking.PetCount) ?? 0) >= requestedPetCount);
+            }
+            if (returnDate.HasValue)
+            {
+                var petReturnDate = returnDate.Value.Date;
+                query = query.Where(f => f.PetCapacity -
+                    (_context.Bookings.Where(booking => booking.FlightId == f.Id && booking.Status != "Cancelled" &&
+                            (booking.TravelDate == petReturnDate || booking.ReturnTravelDate == petReturnDate))
+                        .Sum(booking => (int?)booking.PetCount) ?? 0) >= requestedPetCount);
+            }
+        }
+
+        if (returnDate.HasValue)
+        {
+            var returnSeatDate = returnDate.Value.Date;
+            query = query.Where(f => f.SeatCapacity <= 0 || f.SeatCapacity -
+                (_context.Bookings.Where(booking => booking.FlightId == f.Id && booking.Status != "Cancelled" &&
+                        (booking.TravelDate == returnSeatDate || booking.ReturnTravelDate == returnSeatDate))
+                    .Sum(booking => (int?)booking.PassengerCount) ?? 0) >= requestedPassengerCount);
+        }
+
+        var availableTripTypeRows = await query
+            .Where(f => !string.IsNullOrEmpty(f.TripType))
+            .GroupBy(f => f.TripType!)
+            .Select(group => new { TripType = group.Key, FlightCount = group.Count() })
+            .ToListAsync();
+        ViewData["AvailableFlightTripTypes"] = availableTripTypeRows
+            .ToDictionary(item => item.TripType, item => item.FlightCount);
+
+        if (selectedTripTypes.Length > 0)
+        {
+            query = query.Where(f => selectedTripTypes.Contains(f.TripType));
+        }
 
         var allResults = await query.ToListAsync();
+        ViewData["RecommendedFlights"] = allResults
+            .OrderByDescending(f => f.Rating)
+            .ThenBy(f => f.Price)
+            .Take(12)
+            .ToList();
+        ViewData["EconomicalFlights"] = allResults
+            .OrderBy(f => f.Price)
+            .ThenByDescending(f => f.Rating)
+            .Take(12)
+            .ToList();
+        ViewData["RoundTripFlights"] = allResults
+            .Where(f => f.TripType == "Round trip")
+            .OrderByDescending(f => f.Rating)
+            .ThenBy(f => f.Price)
+            .Take(12)
+            .ToList();
+
         if (allResults.Any())
         {
             ViewData["CheapestPrice"] = allResults.Min(f => f.Price);
             ViewData["BestPrice"] = allResults.Max(f => f.Rating);
         }
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        ViewData["RecentFlightBookings"] = await _context.Bookings
+            .AsNoTracking()
+            .Include(b => b.Flight)
+            .Where(b => b.UserId == userId && b.Flight != null)
+            .OrderByDescending(b => b.BookingDate)
+            .Take(2)
+            .ToListAsync();
 
         query = sortOrder switch
         {
@@ -81,30 +225,63 @@ public class FlightsController : Controller
             _ => query.OrderBy(f => f.Price),
         };
 
-        int pageSize = 5;
+        int pageSize = 12;
         var paginated = await PaginatedList<Flight>.CreateAsync(query, pageNumber ?? 1, pageSize);
         return View("Listing", paginated);
     }
 
     [HttpGet]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(int id, int adults = 1, int children = 0, int infants = 0, int pets = 0, DateTime? departureDate = null, DateTime? returnDate = null)
     {
         var flight = await _context.Flights.FindAsync(id);
         if (flight == null) return NotFound();
+        SetFlightSearchContext(adults, children, infants, pets, departureDate, returnDate);
+        ViewData["SearchRoute"] = $"{flight.From} → {flight.To}";
+        ViewData["SelectedTripTypes"] = new[] { flight.TripType ?? string.Empty };
+        ViewData["SelectedFlexibleDays"] = 0;
+        ViewData["AvailableFlightRoutes"] = await _context.Flights
+            .AsNoTracking()
+            .Where(item => !string.IsNullOrEmpty(item.From) && !string.IsNullOrEmpty(item.To))
+            .GroupBy(item => new { item.From, item.To })
+            .Select(group => new ProjetoHotelAviao.Models.ViewModels.FlightRouteSuggestionViewModel
+            {
+                Origin = group.Key.From,
+                Destination = group.Key.To,
+                FlightCount = group.Count()
+            })
+            .OrderByDescending(item => item.FlightCount)
+            .ThenBy(item => item.Origin)
+            .ThenBy(item => item.Destination)
+            .ToListAsync();
+        ViewData["AvailableFlightTripTypes"] = await _context.Flights
+            .AsNoTracking()
+            .Where(item => !string.IsNullOrEmpty(item.TripType))
+            .GroupBy(item => item.TripType!)
+            .Select(group => new { TripType = group.Key, FlightCount = group.Count() })
+            .ToDictionaryAsync(item => item.TripType, item => item.FlightCount);
         return View(flight);
     }
 
+    [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Booking(int id, string? flightClass)
+    public async Task<IActionResult> Booking(int id, string? flightClass, int adults = 1, int children = 0, int infants = 0, int pets = 0, DateTime? departureDate = null, DateTime? returnDate = null)
     {
+        if (!departureDate.HasValue)
+        {
+            TempData["Error"] = "Escolha a data de ida na busca antes de continuar com a reserva.";
+            return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
+        }
         var flight = await _context.Flights.FindAsync(id);
         if (flight == null) return NotFound();
         ViewBag.FlightClass = flightClass;
+        ViewBag.FlightFare = GetFlightFare(flight, flightClass);
+        SetFlightSearchContext(adults, children, infants, pets, departureDate, returnDate);
         return View("flight-booking", flight);
     }
 
+    [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Payment(int? id, bool volta = false, string? flightClass = null)
+    public async Task<IActionResult> Payment(int? id, bool volta = false, string? flightClass = null, int adults = 1, int children = 0, int infants = 0, int pets = 0, DateTime? departureDate = null, DateTime? returnDate = null)
     {
         string? formId = HttpContext.Request.HasFormContentType ? HttpContext.Request.Form["id"].ToString() : null;
         int flightId = id ?? (int.TryParse(formId, out int parsedId) ? parsedId : 0);
@@ -112,31 +289,81 @@ public class FlightsController : Controller
 
         var flight = await _context.Flights.FindAsync(flightId);
         if (flight == null) return NotFound();
+        if (!departureDate.HasValue)
+        {
+            TempData["Error"] = "Selecione a data de ida antes de concluir a reserva.";
+            return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
+        }
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         ViewBag.UserCards = await _context.UserCards.Where(c => c.UserId == userId).ToListAsync();
 
         ViewBag.Volta = volta;
         ViewBag.FlightClass = flightClass;
+        ViewBag.FlightFare = GetFlightFare(flight, flightClass);
+        SetFlightSearchContext(adults, children, infants, pets, departureDate, returnDate);
         return View("flight-payment", flight);
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> CompletePayment(int flightId, string paymentType, bool volta = false, string? flightClass = null)
+    public async Task<IActionResult> CompletePayment(int flightId, string paymentType, bool volta = false, string? flightClass = null, int adults = 1, int children = 0, int infants = 0, int pets = 0, DateTime? departureDate = null, DateTime? returnDate = null)
     {
         var flight = await _context.Flights.FindAsync(flightId);
         if (flight == null) return NotFound();
+        if (!departureDate.HasValue)
+        {
+            TempData["Error"] = "Selecione a data de ida antes de concluir a reserva.";
+            return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
+        }
+
+        adults = Math.Clamp(adults, 1, 9);
+        children = Math.Clamp(children, 0, 9);
+        infants = Math.Clamp(infants, 0, 9);
+        pets = Math.Clamp(pets, 0, 9);
+        var passengerCount = adults + children + infants;
+        var scheduleIsValid = departureDate.HasValue && FlightOperatesOn(flight, departureDate.Value.Date);
+        var returnIsValid = !returnDate.HasValue ||
+            (volta && returnDate.Value.Date >= departureDate.Value.Date && flight.TripType == "Round trip" &&
+             FlightOperatesOn(flight, returnDate.Value.Date));
+        var bookedPassengers = await _context.Bookings
+            .Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
+                (booking.TravelDate == departureDate!.Value.Date || booking.ReturnTravelDate == departureDate.Value.Date))
+            .SumAsync(booking => (int?)booking.PassengerCount) ?? 0;
+        var bookedPets = await _context.Bookings
+            .Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
+                (booking.TravelDate == departureDate!.Value.Date || booking.ReturnTravelDate == departureDate.Value.Date))
+            .SumAsync(booking => (int?)booking.PetCount) ?? 0;
+        var returnBookedPassengers = returnDate.HasValue
+            ? await _context.Bookings.Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
+                    (booking.TravelDate == returnDate.Value.Date || booking.ReturnTravelDate == returnDate.Value.Date))
+                .SumAsync(booking => (int?)booking.PassengerCount) ?? 0
+            : 0;
+        var returnBookedPets = returnDate.HasValue
+            ? await _context.Bookings.Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
+                    (booking.TravelDate == returnDate.Value.Date || booking.ReturnTravelDate == returnDate.Value.Date))
+                .SumAsync(booking => (int?)booking.PetCount) ?? 0
+            : 0;
+        var hasPassengerCapacity = flight.SeatCapacity <= 0 || flight.SeatCapacity - bookedPassengers >= passengerCount;
+        var hasReturnPassengerCapacity = !returnDate.HasValue || flight.SeatCapacity <= 0 || flight.SeatCapacity - returnBookedPassengers >= passengerCount;
+        if (!scheduleIsValid || !returnIsValid || !hasPassengerCapacity ||
+            flight.PetCapacity - bookedPets < pets ||
+            (returnDate.HasValue && (!hasReturnPassengerCapacity || flight.PetCapacity - returnBookedPets < pets)))
+        {
+            TempData["Error"] = "A disponibilidade deste voo mudou. Escolha outro voo ou ajuste a quantidade de viajantes.";
+            return RedirectToAction(nameof(Listing));
+        }
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         if (!await _context.UserCards.AnyAsync(c => c.UserId == userId))
         {
             TempData["Error"] = "You must add a credit card to complete the purchase.";
-            return RedirectToAction("Payment", new { id = flightId });
+            return RedirectToAction("Payment", new { id = flightId, volta, flightClass, adults, children, infants, pets, departureDate, returnDate });
         }
 
         var multiplier = volta ? 2 : 1;
-        var total = (flight.Price * multiplier) + (flight.Price * 0.1m * multiplier) + (25m * multiplier);
+        var selectedFare = GetFlightFare(flight, flightClass);
+        var total = ((selectedFare * multiplier) + (selectedFare * 0.1m * multiplier) + (25m * multiplier)) * passengerCount;
 
         var booking = new Booking
         {
@@ -149,6 +376,10 @@ public class FlightsController : Controller
             TotalPrice = total,
             Status = "Confirmed",
             FlightClass = flightClass,
+            PassengerCount = passengerCount,
+            PetCount = pets,
+            TravelDate = departureDate?.Date,
+            ReturnTravelDate = returnDate?.Date,
             TicketNumber = $"TKT{DateTime.Now:yyyyMMdd}{flightId:D4}{new Random().Next(1000, 9999)}",
             Gate = $"A{(flightId % 20) + 1}",
             Seat = $"{(flightId % 30) + 1}A",
@@ -162,6 +393,41 @@ public class FlightsController : Controller
         return RedirectToAction("Ticket");
     }
 
+    private void SetFlightSearchContext(int adults, int children, int infants, int pets, DateTime? departureDate, DateTime? returnDate)
+    {
+        ViewData["PassengerAdults"] = Math.Clamp(adults, 1, 9);
+        ViewData["PassengerChildren"] = Math.Clamp(children, 0, 9);
+        ViewData["PassengerInfants"] = Math.Clamp(infants, 0, 9);
+        ViewData["PassengerPets"] = Math.Clamp(pets, 0, 9);
+        ViewData["SelectedDepartureDate"] = departureDate;
+        ViewData["SelectedReturnDate"] = returnDate;
+    }
+
+    private static decimal GetFlightFare(Flight flight, string? flightClass)
+    {
+        return flightClass switch
+        {
+            "Economica" when flight.EconomyPrice.HasValue => flight.EconomyPrice.Value,
+            "Executiva" when flight.BusinessPrice.HasValue => flight.BusinessPrice.Value,
+            "Primeira Classe" when flight.FirstClassPrice.HasValue => flight.FirstClassPrice.Value,
+            _ => flight.Price
+        };
+    }
+
+    private static bool FlightOperatesOn(Flight flight, DateTime date)
+    {
+        if (!flight.ScheduleStartDate.HasValue) return true;
+        if (date.Date < flight.ScheduleStartDate.Value.Date) return false;
+        return flight.Frequency switch
+        {
+            "daily" => true,
+            "weekly" => flight.OperatingDayOfWeek == (int)date.DayOfWeek,
+            "custom" => date.Date == flight.ScheduleStartDate.Value.Date,
+            _ => date.Date == flight.ScheduleStartDate.Value.Date
+        };
+    }
+
+    [Authorize]
     [HttpGet]
     public async Task<IActionResult> Ticket(int? id)
     {

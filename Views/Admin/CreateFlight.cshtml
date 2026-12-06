@@ -176,6 +176,16 @@
                     <div class="mt-4">
                         <div class="section-sub-title">Agendamento de Voo</div>
                         <div class="section-description">Defina os horários previstos de partida e chegada</div>
+                        <div class="row g-4 mb-4">
+                            <div class="col-md-6 admin-form-group">
+                                <label>Data da primeira operação *</label>
+                                <input asp-for="NewFlight.ScheduleStartDate" type="date" class="admin-input" required>
+                            </div>
+                            <div class="col-md-6 admin-form-group">
+                                <label>Assentos disponíveis *</label>
+                                <input asp-for="NewFlight.SeatCapacity" type="number" min="1" class="admin-input" placeholder="Ex: 180" required>
+                            </div>
+                        </div>
                         <div class="row g-4">
                             <div class="col-md-6 admin-form-group">
                                 <label>Horário de Partida * <i class="fas fa-clock text-muted ms-1"></i></label>
@@ -190,7 +200,7 @@
 
                     <div class="mt-5">
                         <div class="section-sub-title">Frequência do Voo</div>
-                        <div class="section-description">Selecione com que frequência este voo opera</div>
+                        <div class="section-description">Selecione com que frequência este voo opera. Para voos semanais, informe também o dia da semana.</div>
                         <div class="admin-radio-group">
                             <label class="admin-radio-item">
                                 <input type="radio" asp-for="NewFlight.Frequency" value="daily" checked required>
@@ -204,6 +214,25 @@
                                 <input type="radio" asp-for="NewFlight.Frequency" value="custom" required>
                                 Personalizado
                             </label>
+                        </div>
+                        <div class="row g-4 mt-2">
+                            <div class="col-md-6 admin-form-group">
+                                <label>Dia da semana (voo semanal)</label>
+                                <select asp-for="NewFlight.OperatingDayOfWeek" class="admin-input admin-input-select">
+                                    <option value="">Não se aplica</option>
+                                    <option value="0">Domingo</option>
+                                    <option value="1">Segunda-feira</option>
+                                    <option value="2">Terça-feira</option>
+                                    <option value="3">Quarta-feira</option>
+                                    <option value="4">Quinta-feira</option>
+                                    <option value="5">Sexta-feira</option>
+                                    <option value="6">Sábado</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 admin-form-group">
+                                <label>Limite de animais de estimação</label>
+                                <input asp-for="NewFlight.PetCapacity" type="number" min="0" class="admin-input" required>
+                            </div>
                         </div>
                     </div>
 

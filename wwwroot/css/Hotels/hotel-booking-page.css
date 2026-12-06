@@ -1,0 +1,41 @@
+.hotel-booking-page .hotel-stay-panel,
+.hotel-booking-page .hotel-stay-dates-panel { min-width: 0; }
+
+.hotel-booking-property { display: flex; align-items: center; gap: 16px; padding-top: 18px; border-top: 1px solid #ededed; }
+.hotel-booking-property > img { width: 112px; height: 92px; flex: 0 0 auto; border-radius: 12px; object-fit: cover; }
+.hotel-booking-property > div { display: grid; gap: 7px; min-width: 0; }
+.hotel-booking-property-type { color: #717171; font-size: 12px; }
+.hotel-booking-property strong { color: #333; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+.hotel-booking-rating { color: #717171; font-size: 12px; }
+.hotel-booking-rating i { color: #438e74; }
+
+.hotel-stay-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.hotel-stay-field { display: grid; gap: 7px; min-width: 0; }
+.hotel-stay-field > span { color: #555; font-size: 11px; font-weight: 700; }
+.hotel-stay-field input { width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid #d8d8d8; border-radius: 10px; background: #fff; color: #333; font: inherit; font-size: 13px; box-sizing: border-box; }
+.hotel-stay-field input:focus { outline: 2px solid rgba(67, 142, 116, .25); border-color: #438e74; }
+.hotel-guests-field { grid-column: 1 / -1; }
+.hotel-stay-help { display: flex; align-items: flex-start; gap: 8px; grid-column: 1 / -1; margin: 0; padding: 12px 14px; border-radius: 10px; background: #f1f8f5; color: #5f6f68; font-size: 12px; line-height: 1.5; }
+.hotel-stay-help i { margin-top: 2px; color: #438e74; }
+.hotel-stay-form .booking-continue-button { grid-column: 1 / -1; margin-top: 2px; }
+.hotel-booking-secure-note { display: flex; justify-content: center; align-items: center; gap: 7px; grid-column: 1 / -1; margin: -3px 0 0; color: #717171; font-size: 12px; }
+.hotel-booking-secure-note i { color: #438e74; }
+.hotel-booking-page .booking-summary-column { min-width: 0; }
+.hotel-booking-page .booking-summary-panel { overflow: hidden; }
+.hotel-booking-page .booking-summary-title img { object-fit: cover; }
+
+@media (max-width: 720px) {
+    .hotel-booking-page .hotel-stay-form { grid-template-columns: 1fr 1fr; }
+    .hotel-booking-page .booking-summary-column { grid-row: 1; }
+    .hotel-booking-page .booking-main-column { grid-row: 2; }
+}
+
+@media (max-width: 480px) {
+    .hotel-booking-page .hotel-booking-property { align-items: flex-start; gap: 12px; }
+    .hotel-booking-page .hotel-booking-property > img { width: 82px; height: 82px; }
+    .hotel-booking-page .hotel-stay-form { grid-template-columns: 1fr; }
+    .hotel-booking-page .hotel-guests-field,
+    .hotel-booking-page .hotel-stay-help,
+    .hotel-booking-page .hotel-stay-form .booking-continue-button,
+    .hotel-booking-page .hotel-booking-secure-note { grid-column: 1; }
+}
