@@ -61,6 +61,17 @@
   - [x] `dotnet build Projeto-Hotel-Aviao.sln` termina com 0 erros e 0 avisos.
 - **Validação:** build ok (0 erros, 0 avisos); código conferido por revisão.
 
+## TASK-06 - Atualizar dependências transitivas com vulnerabilidades conhecidas
+- **Status:** `A Fazer` (backlog)
+- **Branch:** `fix/TASK-06-dependencias-vulneraveis` (a criar)
+- **Escopo permitido:** `Projeto-Hotel-Aviao.csproj` (remover/atualizar pacotes) e ajustes mínimos de compatibilidade estritamente necessários.
+- **Fora de escopo:** controllers, views, models, migrations e banco de dados.
+- **Critérios de aceite:**
+  - [ ] `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` não aponta pacotes vulneráveis.
+  - [ ] `dotnet build Projeto-Hotel-Aviao.sln` termina com 0 erros e 0 avisos.
+  - [ ] Fluxos principais (login, listagem de voos, reserva) continuam funcionando em teste de fumaça.
+- **Origem:** achado da auditoria de segurança registrada em `SECURITY.md` (MySqlConnector 2.4.0, SQLitePCLRaw.lib.e_sqlite3 2.1.6, System.Net.Http 4.3.0, System.Security.Cryptography.Xml 4.5.0, System.Text.RegularExpressions 4.3.0).
+
 <!--
 Modelo de task - copie e preencha:
 
