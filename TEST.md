@@ -143,3 +143,34 @@
 ### Limitações e observações
 - O teste foi HTTP (sem certificado); o redirecionamento efetivo para HTTPS não foi exercitado, apenas a presença/atividade do middleware.
 - O teste em Development não repetiu o cenário com `UseHsts` (não se aplica).
+
+## Ciclo TASK-13 - Validar datas de viagem e hospedagem
+- **PR / Task:** `fix/TASK-13-validacao-datas-reservas` (PR #8)
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-13-validacao-datas-reservas` (commit `0898b73`, base `developer` em `e4c08ba`); diff restrito a `Controllers/FlightsController.cs` e `Controllers/HotelsController.cs`.
+- **Ambiente:** app ASP.NET Core real em `http://127.0.0.1:5093` (`Development`) contra o MySQL 8 de testes `travel_tester` (recriado com `EnsureDeleted/EnsureCreated` e descartado ao final). O banco `travel` não foi tocado. Voo, hotel e cartão de teste inseridos apenas no banco de testes; usuário cadastrado via `/Account/Signup` e autenticado via `/Account/Login`.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` com `0 erro(s), 0 aviso(s)`.
+- **Datas usadas:** passado = hoje-2 dias; futuro = hoje+10 e hoje+15 dias.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Voo `Booking` GET com ida no passado | 302 para listagem, mensagem clara, sem renderizar reserva | 302 `/Flights/Listing`; mensagem "A data de ida não pode ser anterior a hoje." visível na listagem | - | Passou |
+| Voo `Booking` GET com volta anterior à ida | 302 com mensagem clara | 302 `/Flights/Listing`; mensagem "A data de volta não pode ser anterior à data de ida." visível | - | Passou |
+| Voo `Booking` GET com datas válidas | 200 | 200 | - | Passou |
+| Voo `Payment` GET com ida no passado / volta anterior à ida | 302 para listagem, sem tela de pagamento | 302 `/Flights/Listing` com mensagem visível nos dois casos | - | Passou |
+| Voo `Payment` GET com datas válidas | 200 | 200 | - | Passou |
+| Voo `CompletePayment` POST com ida no passado | sem criar reserva, 302 para listagem com mensagem | 302 `/Flights/Listing`; `Bookings` 0 -> 0; mensagem visível | - | Passou |
+| Voo `CompletePayment` POST com volta anterior à ida | sem criar reserva, mensagem clara | 302 `/Flights/Listing`; `Bookings` 0; mensagem de volta visível | - | Passou |
+| Voo `CompletePayment` POST com datas válidas | reserva criada e 302 para `Ticket` | 302 `/Flights/Ticket`; 1 reserva com `TravelDate` = data futura informada | - | Passou |
+| Hotel `Booking` GET com check-in no passado | rejeitar com mensagem clara, sem tela de reserva | 302 `/Hotels/Payment/1?guests=1` (sem repassar datas); mensagem de entrada anterior a hoje visível no alerta | - | Passou |
+| Hotel `Booking` GET com check-out = check-in | rejeitar com mensagem clara | 302 `/Hotels/Payment/1?guests=1`; mensagem de saída posterior à entrada visível | - | Passou |
+| Hotel `Booking` GET com datas válidas | 200 | 200 | - | Passou |
+| Hotel `Payment` GET com check-in no passado / check-out anterior ao check-in | rejeitar com mensagem clara, sem tela de pagamento com dados inválidos | 302 `/Hotels/Payment/1?guests=1` (sem datas); mensagem visível nos dois casos | - | Passou |
+| Hotel `Payment` GET com datas válidas | 200 | 200 | - | Passou |
+| Hotel `CompletePayment` POST com check-in no passado | sem criar reserva, mensagem clara | 302 `/Hotels/Payment/1?...` sem datas; `HotelBookings` 0 -> 0; mensagem visível | - | Passou |
+| Hotel `CompletePayment` POST com check-out = check-in | sem criar reserva, mensagem clara | 302 sem datas; `HotelBookings` 0; mensagem visível | - | Passou |
+| Hotel `CompletePayment` POST com datas válidas | reserva criada com noites corretas e 302 para `Ticket` | 302 `/Hotels/Ticket`; 1 reserva `2027-01-09` a `2027-01-14`, 5 noites | - | Passou |
+
+### Limitações e observações
+- `Views/Hotels/hotel-booking.cshtml` e `Views/Hotels/Listing.cshtml` não renderizam `TempData["Error"]` (comportamento pré-existente). Como a TASK-13 tem views fora de escopo, as rejeições de hotel redirecionam para `Payment` **sem** as datas inválidas, onde o alerta é exibido. Registrado como **TASK-19** no `PLAN.md` (exibir erro também nas telas de reserva/listagem de hotéis).
+- A validação de disponibilidade/calendário do voo (`FlightOperatesOn`) não foi alterada.

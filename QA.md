@@ -96,3 +96,15 @@
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
 - **Observações:** teste realizado em HTTP; o redirecionamento para HTTPS em si não foi exercitado (sem certificado), apenas o middleware ativo.
+
+## TASK-13 - Validar datas de viagem e hospedagem
+- **PR / Task:** `fix/TASK-13-validacao-datas-reservas` (PR #8, aguardando aprovação).
+- **Escopo:** apenas `Controllers/FlightsController.cs` e `Controllers/HotelsController.cs`.
+- **Critérios de aceite:**
+  - [x] Voos rejeitam ida anterior a hoje e volta anterior à ida em `Booking`, `Payment` e `CompletePayment`.
+  - [x] Hotéis rejeitam check-in anterior a hoje e check-out menor ou igual ao check-in em `Booking`, `Payment` e `CompletePayment`.
+  - [x] Rejeições exibem mensagem clara (`TempData["Error"]`), não criam reserva e não encaminham datas inválidas ao pagamento.
+  - [x] Reservas com datas válidas continuam funcionando (voo e hotel).
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observações:** em hotéis, a rejeição redireciona para `Payment` sem datas porque `hotel-booking.cshtml`/`Listing.cshtml` não exibem `TempData["Error"]`; registrado como TASK-19 para exibir o alerta também nessas telas.

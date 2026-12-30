@@ -151,17 +151,19 @@
 - **Validação:** build 0 erros/0 avisos; app real em Production e Development contra `travel_tester` (descartado). Production: exceção não tratada retorna 500 com a página genérica (`Views/Home/Error.cshtml`), sem SQL/stack trace, e `UseHttpsRedirection` ativo (aviso de porta HTTPS não configurada no teste HTTP). Development: página detalhada do desenvolvedor e sem redirect forçado. Detalhes em `TEST.md`, `QA.md` e `SECURITY.md`.
 
 ## TASK-13 - Validar datas de viagem e hospedagem
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Média
-- **Branch:** `fix/TASK-13-validacao-datas-reservas` (a criar)
+- **Branch:** `fix/TASK-13-validacao-datas-reservas` (PR #8 aberto, não integrada)
 - **Escopo permitido:** `Controllers/FlightsController.cs` (`Booking`, `Payment`, `CompletePayment`) e `Controllers/HotelsController.cs` (`Booking`, `Payment`, `CompletePayment`).
 - **Fora de escopo:** views, JS, models, banco e telas de listagem.
 - **Critérios de aceite:**
-  - [ ] Reservas de voo rejeitam data de ida anterior a hoje e data de volta anterior à ida.
-  - [ ] Reservas de hotel rejeitam check-in anterior a hoje e check-out menor ou igual ao check-in.
-  - [ ] As rejeições exibem mensagem clara e não criam reserva nem redirecionam para pagamento com dados inválidos.
-  - [ ] Reservas com datas válidas continuam funcionando.
-  - [ ] Projeto compila sem erros.
+  - [x] Reservas de voo rejeitam data de ida anterior a hoje e data de volta anterior à ida.
+  - [x] Reservas de hotel rejeitam check-in anterior a hoje e check-out menor ou igual ao check-in.
+  - [x] As rejeições exibem mensagem clara e não criam reserva nem redirecionam para pagamento com dados inválidos.
+  - [x] Reservas com datas válidas continuam funcionando.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0 erros/0 avisos; app real em `http://127.0.0.1:5093` + `travel_tester` (descartado). Voo e hotel: datas inválidas rejeitadas em `Booking`, `Payment` e `CompletePayment` com mensagem visível e sem gravar reserva; datas válidas continuam criando reserva. Em hotéis a rejeição redireciona para `Payment` sem as datas inválidas (onde o alerta é exibido). Detalhes em `TEST.md`, `QA.md` e `SECURITY.md`.
+- **Achado relacionado (fora do escopo):** `TASK-19` (views de hotel não exibem `TempData["Error"]`).
 
 ## TASK-14 - Evitar overbooking em reservas concorrentes
 - **Status:** `A Fazer`
@@ -226,6 +228,18 @@
   - [ ] Verificar que o novo admin configurado (`Authentication:AdminEmail`) acessa `/Admin` normalmente.
   - [ ] Registrar data e o que foi feito.
 - **Origem:** achado da auditoria de segurança da TASK-07. A TASK-07 impede a criação de novas contas com credenciais padrão, mas não apaga contas já criadas por versões anteriores (senha conhecida `12345678`).
+
+## TASK-19 - Exibir mensagens de erro nas telas de reserva/listagem de hotéis
+- **Status:** `A Fazer`
+- **Prioridade:** Baixa
+- **Branch:** `fix/TASK-19-alertas-hotel` (a criar)
+- **Escopo permitido:** `Views/Hotels/hotel-booking.cshtml`, `Views/Hotels/Listing.cshtml` e `Views/Hotels/Details.cshtml` (bloco de alerta para `TempData["Error"]`/`TempData["Success"]`, no mesmo padrão de `Views/Hotels/hotel-payment.cshtml`).
+- **Fora de escopo:** controllers, models, banco e JS.
+- **Critérios de aceite:**
+  - [ ] `TempData["Error"]` e `TempData["Success"]` são exibidos em `hotel-booking` e `Listing`.
+  - [ ] Rejeições de data da TASK-13 passam a exibir o alerta na própria tela de reserva de hotel.
+  - [ ] Projeto compila sem erros.
+- **Origem:** achado da TASK-13. Como as views estavam fora do escopo, as rejeições de hotel redirecionam para `Payment` sem datas apenas para exibir o alerta; `hotel-booking.cshtml` e `Listing.cshtml` não renderizam `TempData["Error"]`.
 
 <!--
 Modelo de task - copie e preencha:

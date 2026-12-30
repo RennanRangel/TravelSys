@@ -69,3 +69,12 @@
   - Nenhum novo. A remoção da página detalhada em Production elimina vazamento de stack trace/SQL em respostas 500.
   - `UseHsts` sem `AddHsts` explícito usa os padrões do framework (max-age 30 dias, sem subdomínios, sem preload) - adequado para o escopo.
 - **Veredito:** `Liberado`.
+
+## TASK-13 - Validar datas de viagem e hospedagem
+- **PR / Task:** `fix/TASK-13-validacao-datas-reservas` (PR #8).
+- **Arquivos revisados:** `Controllers/FlightsController.cs`, `Controllers/HotelsController.cs`.
+- **Achados:**
+  - Validação de datas agora ocorre no servidor (antes só no HTML `min`/JS ou ausente), bloqueando reservas com datas passadas/invertidas via requisição direta.
+  - A validação usa `DateTime.Today` (horário local do servidor), consistente com o restante do app.
+  - Nenhum novo achado de segurança.
+- **Veredito:** `Liberado`.
