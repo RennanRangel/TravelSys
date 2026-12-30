@@ -48,6 +48,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SalvarAdmin(string firstName, string lastName, string email, string password, string phone, UserRole role)
     {
         if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
@@ -112,6 +113,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> AtualizarAdmin(string userId, string firstName, string lastName, string email, string phone, UserRole role, string newPassword)
     {
         if (User.Identity?.Name != "admin@gmail.com")
@@ -165,6 +167,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ExcluirUsuario(string userId)
     {
         if (User.Identity?.Name != "admin@gmail.com")
@@ -431,6 +434,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateTask([FromBody] AdminTask task)
     {
         if (string.IsNullOrEmpty(task.Title))
@@ -443,6 +447,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateTaskStatus([FromBody] UpdateTaskRequest request)
     {
         var task = await _context.AdminTasks.FindAsync(request.Id);
@@ -459,6 +464,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteTask([FromBody] DeleteTaskRequest request)
     {
         var task = await _context.AdminTasks.FindAsync(request.Id);
@@ -495,6 +501,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateFlight(AdminViewModel model)
     {
         
@@ -608,6 +615,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteFlight(int id)
     {
         var flight = await _context.Flights.FindAsync(id);
@@ -620,6 +628,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteMassFlight([FromBody] List<int> ids)
     {
         var flights = await _context.Flights.Where(f => ids.Contains(f.Id)).ToListAsync();
@@ -643,6 +652,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateHotel(AdminViewModel model)
     {
         if (model.HotelMainImageUpload != null)
@@ -703,6 +713,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteHotel(int id)
     {
         var hotel = await _context.Hotels.FindAsync(id);
@@ -715,6 +726,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteMassHotel([FromBody] List<int> ids)
     {
         var hotels = await _context.Hotels.Where(h => ids.Contains(h.Id)).ToListAsync();
