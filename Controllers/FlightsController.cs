@@ -271,6 +271,11 @@ public class FlightsController : Controller
             TempData["Error"] = "Escolha a data de ida na busca antes de continuar com a reserva.";
             return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
         }
+        if (!FlightDatesAreValid(departureDate, returnDate, out var dateError))
+        {
+            TempData["Error"] = dateError;
+            return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
+        }
         var flight = await _context.Flights.FindAsync(id);
         if (flight == null) return NotFound();
         ViewBag.FlightClass = flightClass;
@@ -294,6 +299,11 @@ public class FlightsController : Controller
             TempData["Error"] = "Selecione a data de ida antes de concluir a reserva.";
             return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
         }
+        if (!FlightDatesAreValid(departureDate, returnDate, out var dateError))
+        {
+            TempData["Error"] = dateError;
+            return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
+        }
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         ViewBag.UserCards = await _context.UserCards.Where(c => c.UserId == userId).ToListAsync();
@@ -315,6 +325,11 @@ public class FlightsController : Controller
         if (!departureDate.HasValue)
         {
             TempData["Error"] = "Selecione a data de ida antes de concluir a reserva.";
+            return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
+        }
+        if (!FlightDatesAreValid(departureDate, returnDate, out var dateError))
+        {
+            TempData["Error"] = dateError;
             return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
         }
 
@@ -392,6 +407,23 @@ public class FlightsController : Controller
 
         TempData["TicketId"] = booking.Id;
         return RedirectToAction("Ticket");
+    }
+
+    private static bool FlightDatesAreValid(DateTime? departureDate, DateTime? returnDate, out string? error)
+    {
+        error = null;
+        if (!departureDate.HasValue) return true;
+        if (departureDate.Value.Date < DateTime.Today)
+        {
+            error = "A data de ida não pode ser anterior a hoje.";
+            return false;
+        }
+        if (returnDate.HasValue && returnDate.Value.Date < departureDate.Value.Date)
+        {
+            error = "A data de volta não pode ser anterior à data de ida.";
+            return false;
+        }
+        return true;
     }
 
     private void SetFlightSearchContext(int adults, int children, int infants, int pets, DateTime? departureDate, DateTime? returnDate)
