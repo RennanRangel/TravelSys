@@ -121,3 +121,25 @@
 - Fora do escopo (registrado no `PLAN.md`): com o admin configurado, as ações de Admin Master em `AdminController` (`AtualizarAdmin`, `ExcluirUsuario`) e a view `GestaoUsuarios` continuam presas ao e-mail fixo `admin@gmail.com` — **TASK-17**. A conta `admin@gmail.com` deixou de ser criada pelo seed, então esses botões não aparecem e as ações retornam "Apenas o Admin Master...".
 - Fora do escopo: o seed novo não remove contas `admin@gmail.com`/`admin2@gmail.com` já existentes em bancos antigos — **TASK-18** (operacional, exige aprovação).
 - `wwwroot/js/Account/auth.js` não é carregado por nenhuma view atual; a função `isAdmin()` também compara com `admin@gmail.com` (TASK-17).
+
+## Ciclo TASK-12 - Handlers de exceção e HTTPS por ambiente
+- **PR / Task:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7)
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-12-erros-e-https-por-ambiente` (commit `c4cee36`, base `developer` em `04c7d72`); diff restrito a `Program.cs`.
+- **Ambiente:** app ASP.NET Core real em `http://127.0.0.1:5091` (Production) e `http://127.0.0.1:5092` (Development) via `dotnet run --no-build`, contra o MySQL 8 de testes `travel_tester` (recriado com `EnsureDeleted/EnsureCreated` e descartado ao final). O banco `travel` não foi tocado.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` com `0 erro(s), 0 aviso(s)`.
+- **Gatilho de exceção:** `GET /Flights/Listing?pageNumber=-5` (parâmetro negativo gera erro no MySQL/Pomelo), após cadastro de usuário de teste.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Production: login e cadastro de usuário | app funcional | `/Account/Login` 200; signup 302 `/` | - | Passou |
+| Production: exceção não tratada | 500 com página de erro amigável, sem detalhes técnicos | status 500; corpo contém `An error occurred while processing your request`; não contém `MySqlConnector`, erro SQL nem `Stack Trace` | - | Passou |
+| Production: `UseHsts`/`UseHttpsRedirection` fora de Development | pipeline de produção com HSTS + redirect | `UseHttpsRedirection` ativo: log `Failed to determine the https port for redirect.` (teste HTTP sem porta HTTPS configurada); `UseHsts` presente no mesmo bloco fora de Development (revisão de código) | - | Passou |
+| Production: página detalhada de desenvolvedor | ausente | nenhuma ocorrência de `DeveloperExceptionPage` no log | - | Passou |
+| Development: mesma exceção | página detalhada do desenvolvedor | status 500 com detalhes técnicos (`MySqlConnector`/SQL) no corpo | - | Passou |
+| Development: sem redirecionamento HTTPS forçado | sem aviso de porta HTTPS | nenhum aviso `Failed to determine the https port` no log | - | Passou |
+| Código: `Program.cs` | `UseDeveloperExceptionPage` só em Development | `if (app.Environment.IsDevelopment())` para exception page; `else` com `UseExceptionHandler("/Home/Error")`, `UseHsts()` e `UseHttpsRedirection()` | - | Passou |
+
+### Limitações e observações
+- O teste foi HTTP (sem certificado); o redirecionamento efetivo para HTTPS não foi exercitado, apenas a presença/atividade do middleware.
+- O teste em Development não repetiu o cenário com `UseHsts` (não se aplica).

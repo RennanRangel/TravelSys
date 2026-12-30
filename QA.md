@@ -85,3 +85,14 @@
 - **Veredito:** `Aprovado` para TASK-01, TASK-02, TASK-03, TASK-05 e TASK-07.
 - Nenhuma alteração fora do escopo foi encontrada nos diffs revisados contra `developer`.
 - TASK-07 está com PR #6 aberto e aguarda aprovação do usuário para integração; TASK-04 e TASK-06 seguem em backlog; TASK-17 e TASK-18 foram abertas a partir de achados da TASK-07.
+
+## TASK-12 - Handlers de exceção e HTTPS por ambiente
+- **PR / Task:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7, aguardando aprovação).
+- **Escopo:** `Program.cs` apenas; nenhuma view/controller/model alterado.
+- **Critérios de aceite:**
+  - [x] `UseDeveloperExceptionPage` restrito a `Development`.
+  - [x] Fora de `Development`: `UseExceptionHandler("/Home/Error")` com a página genérica já existente (`Views/Home/Error.cshtml`), sem detalhes técnicos (confirmado em execução).
+  - [x] `UseHsts()` e `UseHttpsRedirection()` habilitados no bloco fora de `Development`.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observações:** teste realizado em HTTP; o redirecionamento para HTTPS em si não foi exercitado (sem certificado), apenas o middleware ativo.

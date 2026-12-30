@@ -138,16 +138,17 @@
   - [ ] Projeto compila sem erros.
 
 ## TASK-12 - Handlers de exceção e HTTPS por ambiente
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Média
-- **Branch:** `fix/TASK-12-erros-e-https-por-ambiente` (a criar)
+- **Branch:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7 aberto, não integrada)
 - **Escopo permitido:** `Program.cs` e, se necessário, uma view de erro em `Views/Shared/`.
 - **Fora de escopo:** controllers, models, banco e qualquer outra configuração.
 - **Critérios de aceite:**
-  - [ ] `UseDeveloperExceptionPage` só é usado em `Development`.
-  - [ ] Em produção, exceções não tratadas caem em página de erro amigável sem detalhes técnicos.
-  - [ ] `UseHsts` e `UseHttpsRedirection` são habilitados fora de `Development`.
-  - [ ] Projeto compila sem erros.
+  - [x] `UseDeveloperExceptionPage` só é usado em `Development`.
+  - [x] Em produção, exceções não tratadas caem em página de erro amigável sem detalhes técnicos.
+  - [x] `UseHsts` e `UseHttpsRedirection` são habilitados fora de `Development`.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0 erros/0 avisos; app real em Production e Development contra `travel_tester` (descartado). Production: exceção não tratada retorna 500 com a página genérica (`Views/Home/Error.cshtml`), sem SQL/stack trace, e `UseHttpsRedirection` ativo (aviso de porta HTTPS não configurada no teste HTTP). Development: página detalhada do desenvolvedor e sem redirect forçado. Detalhes em `TEST.md`, `QA.md` e `SECURITY.md`.
 
 ## TASK-13 - Validar datas de viagem e hospedagem
 - **Status:** `A Fazer`

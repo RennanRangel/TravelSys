@@ -61,3 +61,11 @@
 - **Status:** `Liberado` para TASK-01, TASK-02, TASK-03, TASK-05 e TASK-07 — nenhum bloqueio introduzido ou não resolvido nos diffs.
 - **Ressalvas registradas:** TASK-04 (crítica, backlog), TASK-06 (atualização de dependências vulneráveis, backlog), TASK-17 (Admin Master fixo, alta, funcional) e TASK-18 (contas padrão já existentes em bancos reais, crítica, operacional) devem ser priorizadas após a decisão do usuário.
 - A TASK-07 está com PR #6 aberto e aguarda aprovação do usuário para integração.
+
+## TASK-12 - Handlers de exceção e HTTPS por ambiente
+- **PR / Task:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7).
+- **Arquivos revisados:** `Program.cs`.
+- **Achados:**
+  - Nenhum novo. A remoção da página detalhada em Production elimina vazamento de stack trace/SQL em respostas 500.
+  - `UseHsts` sem `AddHsts` explícito usa os padrões do framework (max-age 30 dias, sem subdomínios, sem preload) - adequado para o escopo.
+- **Veredito:** `Liberado`.
