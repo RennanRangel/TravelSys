@@ -111,3 +111,11 @@
   - Elimina a conta fixa conhecida como única com poder de editar/excluir admins; sem configuração, o papel Master fica vazio (fail-closed).
   - Comparação case-insensitive de e-mail; proteção contra autoexclusão mantida no servidor (não só na view).
 - **Veredito:** `Liberado`.
+
+## TASK-08 - Antiforgery no AdminController e JS admin
+- **PR / Task:** `fix/TASK-08-antiforgery-admin`.
+- **Arquivos revisados:** `Controllers/AdminController.cs`, `wwwroot/js/Admin/*.js`, views de gestão citadas.
+- **Achados:**
+  - CSRF nos POSTs administrativos eliminado: endpoints JSON e de formulário agora exigem token (400 sem token, confirmado em execução).
+  - Nenhum outro `fetch`/AJAX POST no JS admin ficou sem token (grep completo em `wwwroot/js/Admin`).
+- **Veredito:** `Liberado`.

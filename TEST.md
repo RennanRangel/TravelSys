@@ -267,3 +267,29 @@
 ### Limitações e observações
 - O `DbInitializer` da `developer` ainda contém o `UPDATE ... WHERE Email='admin@gmail.com'` pré-existente; esse trecho é removido pela **TASK-07** (PR #6) — na integração das duas branches ele desaparece.
 - Sem `Authentication:AdminEmail` configurado, nenhum usuário é tratado como Master (comportamento seguro; ninguém edita/exclui admins).
+
+## Ciclo TASK-08 - Antiforgery no AdminController e JS admin
+- **PR / Task:** `fix/TASK-08-antiforgery-admin`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-08-antiforgery-admin` (base `developer`); diff em `Controllers/AdminController.cs`, `wwwroot/js/Admin/admin-tasks.js`, `wwwroot/js/Admin/admin-management.js`, `Views/Admin/GerenciarTarefas.cshtml`, `Views/Admin/GestaoViagens.cshtml`, `Views/Admin/GestaoHospedagens.cshtml`.
+- **Ambiente:** app real `http://127.0.0.1:5098` (`Development`) + `travel_tester` (recriado/descartado), logado como admin; voos/hotéis de teste inseridos no banco de testes.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| `CreateTask` sem token | 400, nada gravado | 400; `AdminTasks=0` | - | Passou |
+| `CreateTask` com header `RequestVerificationToken` | 200 e persiste | 200 `{"success":true,"id":1}` | - | Passou |
+| `UpdateTaskStatus` sem/com token | 400 sem alterar; 200 alterando | sem: 400, status `afazer`; com: 200, `concluido` | - | Passou |
+| `DeleteTask` sem/com token | 400 mantendo; 200 removendo | sem: 400, 1 tarefa; com: 200, 0 tarefas | - | Passou |
+| `DeleteMassFlight` sem/com token | 400 mantendo; 200 removendo | sem: 400, 2 voos; com: 200, 1 voo | - | Passou |
+| `DeleteMassHotel` sem/com token | idem | sem: 400, 2 hotéis; com: 200, 1 hotel | - | Passou |
+| `DeleteFlight` (form) sem/com token | 400 mantendo; 302 removendo | sem: 400; com: 302, 0 voos | - | Passou |
+| `DeleteHotel` (form) sem/com token | idem | sem: 400; com: 302, 0 hotéis | - | Passou |
+| `SalvarAdmin` sem/com token | 400 sem criar; 302 criando | sem: 400, usuário 0; com: 302, usuário 1 | - | Passou |
+| `AtualizarAdmin`/`ExcluirUsuario` sem token | 400 | 400 nos dois | - | Passou |
+| `CreateFlight`/`CreateHotel` sem token | 400 | 400 nos dois | - | Passou |
+| Código: cobertura | todo POST do controller com validação | 14/14 `[HttpPost]` com `[ValidateAntiForgeryToken]` (12 novos + `UpdateFlight`/`UpdateHotel` pré-existentes); formulários Razor já emitem token automaticamente | - | Passou |
+
+### Limitações e observações
+- `CreateFlight`/`CreateHotel` com token são exercitados pelos formulários multipart existentes (token de formulário Razor) e serão validados em profundidade na TASK-09 (uploads).
+- Os JS leem o primeiro `__RequestVerificationToken` da página (campo oculto adicionado nas views de gestão/tarefas); tokens do ASP.NET são intercambiáveis na mesma sessão.

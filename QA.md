@@ -153,3 +153,13 @@
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
 - **Observação:** o `UPDATE` com `admin@gmail.com` em `DbInitializer` é resolvido pela TASK-07 (PR #6) na integração.
+
+## TASK-08 - Antiforgery no AdminController e JS admin
+- **PR / Task:** `fix/TASK-08-antiforgery-admin` (aguardando aprovação).
+- **Escopo:** atributos em `AdminController`, header de token em `admin-tasks.js`/`admin-management.js` e token exposto nas views `GerenciarTarefas`/`GestaoViagens`/`GestaoHospedagens`.
+- **Critérios de aceite:**
+  - [x] Todas as ações POST do `AdminController` rejeitam requisição sem token (400 testado em todas).
+  - [x] `admin-tasks.js` e `admin-management.js` enviam `RequestVerificationToken` nos `fetch` POST.
+  - [x] Fluxos de salvar admin, excluir voo/hotel (unitário e massa) e gerenciar tarefas funcionam com token válido.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.

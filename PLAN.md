@@ -88,16 +88,17 @@
 - **Achados relacionados (fora do escopo):** `TASK-17` (hardcode de `admin@gmail.com` como Admin Master) e `TASK-18` (contas padrão já existentes em bancos antigos).
 
 ## TASK-08 - Exigir antiforgery em todas as ações POST do AdminController e enviar o token nos JS de admin
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-08-antiforgery-admin` (a criar)
+- **Branch:** `fix/TASK-08-antiforgery-admin` (PR #13 aberto, commit `a638d82`, não integrada)
 - **Escopo permitido:** `Controllers/AdminController.cs` (atributos `[ValidateAntiForgeryToken]` nas ações POST que ainda não têm), `wwwroot/js/Admin/admin-tasks.js`, `wwwroot/js/Admin/admin-management.js` e views de `Views/Admin/` necessárias para expor o token.
 - **Fora de escopo:** regras de negócio, models, banco e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Todas as ações POST do `AdminController` rejeitam requisição sem token antiforgery (HTTP 400).
-  - [ ] `admin-tasks.js` e `admin-management.js` enviam o header `RequestVerificationToken` nos `fetch` de POST (tokens via campo oculto ou meta tag nas views).
-  - [ ] Fluxos de salvar admin, criar/editar/excluir voo e hotel, exclusão em massa e gerenciar tarefas continuam funcionando com token válido.
-  - [ ] Projeto compila sem erros.
+  - [x] Todas as ações POST do `AdminController` rejeitam requisição sem token antiforgery (HTTP 400).
+  - [x] `admin-tasks.js` e `admin-management.js` enviam o header `RequestVerificationToken` nos `fetch` de POST (tokens via campo oculto ou meta tag nas views).
+  - [x] Fluxos de salvar admin, criar/editar/excluir voo e hotel, exclusão em massa e gerenciar tarefas continuam funcionando com token válido.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0/0; app real + `travel_tester` como admin. Sem token: 12 ações retornam 400 sem alterar o banco. Com token: tasks (criar/atualizar/excluir), exclusão em massa, `DeleteFlight`/`DeleteHotel` e `SalvarAdmin` funcionam. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-09 - Validar uploads de imagem no AdminController
 - **Status:** `A Fazer`
