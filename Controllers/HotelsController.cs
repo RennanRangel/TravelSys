@@ -259,6 +259,7 @@ public class HotelsController : Controller
     [HttpGet]
     public IActionResult Create() => View();
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,Name,Type,Location,Overview,MapUrl,MainImage,GalleryImages,Stars,Price,Rating,Reviews,Amenities,Region,BookingMode,CheckIn,CheckOut,ReceptionMode,ZipCode,Country")] Hotel hotel)

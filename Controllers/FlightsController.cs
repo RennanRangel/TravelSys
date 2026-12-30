@@ -305,6 +305,7 @@ public class FlightsController : Controller
         return View("flight-payment", flight);
     }
 
+    [Authorize]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CompletePayment(int flightId, string paymentType, bool volta = false, string? flightClass = null, int adults = 1, int children = 0, int infants = 0, int pets = 0, DateTime? departureDate = null, DateTime? returnDate = null)
@@ -445,6 +446,7 @@ public class FlightsController : Controller
         return View("flight-ticket-booking", booking);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,Airline,Logo,From,To,Departure,Arrival,Duration,Stops,Price,Rating,Reviews,MainImage,Policies,Amenities")] Flight flight)
