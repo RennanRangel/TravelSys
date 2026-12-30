@@ -432,17 +432,23 @@ public class FlightsController : Controller
     public async Task<IActionResult> Ticket(int? id)
     {
         int ticketId = id ?? (TempData["TicketId"] as int? ?? 0);
-        if (ticketId == 0) return NotFound();
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var userEmail = User.FindFirstValue(ClaimTypes.Email);
 
-        var booking = await _context.Bookings.Include(b => b.Flight).FirstOrDefaultAsync(b => b.Id == ticketId);
-        if (booking == null)
+        if (ticketId > 0)
         {
-            var flight = await _context.Flights.FindAsync(ticketId);
-            if (flight != null) return View("flight-ticket", flight);
-            return NotFound();
+            var booking = await _context.Bookings
+                .Include(b => b.Flight)
+                .FirstOrDefaultAsync(b => b.Id == ticketId &&
+                    ((userId != null && b.UserId == userId) ||
+                     (userEmail != null && b.UserEmail == userEmail)));
+
+            if (booking != null)
+                return View("flight-ticket-booking", booking);
         }
 
-        return View("flight-ticket-booking", booking);
+        TempData["ErrorMessage"] = "Reserva não encontrada ou sem permissão de acesso.";
+        return RedirectToAction("Index", "Account", new { tab = "bookings" });
     }
 
     [HttpPost]
