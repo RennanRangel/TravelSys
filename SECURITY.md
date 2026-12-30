@@ -95,3 +95,11 @@
   - Mensagem única para falhas, lockout e e-mail inexistente (sem enumeração de contas).
   - Senhas fracas antigas continuam válidas para login (política vale para criação/troca), conforme comportamento padrão do Identity.
 - **Veredito:** `Liberado`.
+
+## TASK-10 - Remover alteração de schema em ações GET
+- **PR / Task:** `fix/TASK-10-migrations-sem-ddl-em-get`.
+- **Arquivos revisados:** `Controllers/AdminController.cs`, `Data/DbInitializer.cs`.
+- **Achados:**
+  - GETs não alteram mais schema (elimina mutação de estado via GET e superfície de DDL executável por admin via simples navegação).
+  - DDL restante fica restrito ao startup (`DbInitializer`) com `IF NOT EXISTS`/checagem de colunas — comportamento pré-existente mantido.
+- **Veredito:** `Liberado`.

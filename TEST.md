@@ -226,3 +226,23 @@
 ### Limitações e observações
 - O tempo real de 5 minutos foi simulado movendo `LockoutEnd` no banco de testes; o valor configurado (5 min) foi conferido pelo `LockoutEnd` gravado.
 - A política exige letra minúscula (Identity não tem "qualquer letra"): senhas só com maiúsculas + números são rejeitadas — comportamento mais estrito que o mínimo do critério.
+
+## Ciclo TASK-10 - Remover alteração de schema em ações GET
+- **PR / Task:** `fix/TASK-10-migrations-sem-ddl-em-get`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-10-migrations-sem-ddl-em-get` (base `developer`); diff em `Controllers/AdminController.cs` e `Data/DbInitializer.cs`.
+- **Ambiente:** app real `http://127.0.0.1:5096` (`Development`) + `travel_tester` (recriado/descartado). Tabela `AdminTasks` removida manualmente no banco de testes antes de subir o app.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Código: DDL no `AdminController` | nenhum `ExecuteSqlRaw`/`CREATE`/`ALTER`/`FixDb` | grep sem ocorrências | - | Passou |
+| Startup recria `AdminTasks` | tabela criada no boot, antes das verificações de coluna | após drop = 0; após startup = 1 | - | Passou |
+| Colunas de `Hotels` (Region/BookingMode/Country) | garantidas no startup (como já fazia `EnsureSchemaRepair`) | presentes em `information_schema` | - | Passou |
+| `GET /Admin/FixDb` | 404 (ação removida) | 404 | - | Passou |
+| `GET /Admin/GerenciarTarefas` | 200 listando tarefas | 200 | - | Passou |
+| `POST /Admin/CreateTask` + listagem | persiste e exibe | 200 `{"success":true,"id":1}`; título visível na página | - | Passou |
+
+### Limitações e observações
+- A criação idempotente permanece no `DbInitializer` (startup), padrão pré-existente do projeto; não foram criadas migrations EF novas porque o schema real diverge das migrations antigas (fora do escopo).
+- `FixDb` não era referenciada por nenhuma view/JS (grep sem resultados).

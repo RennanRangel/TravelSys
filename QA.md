@@ -131,3 +131,13 @@
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
 - **Observação:** a política aplicada no cadastro decorre das opções de Identity em `Program.cs` (a ação de signup não foi alterada).
+
+## TASK-10 - Remover alteração de schema em ações GET
+- **PR / Task:** `fix/TASK-10-migrations-sem-ddl-em-get` (aguardando aprovação).
+- **Escopo:** `Controllers/AdminController.cs` (remoção de `FixDb` e do DDL em `GerenciarTarefas`) e `Data/DbInitializer.cs` (criação de `AdminTasks` no startup).
+- **Critérios de aceite:**
+  - [x] `FixDb` removida (não executa DDL via GET).
+  - [x] Criação de `AdminTasks` fora de `GerenciarTarefas`, no startup idempotente.
+  - [x] `GerenciarTarefas` continua listando normalmente.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.

@@ -113,16 +113,17 @@
   - [ ] Projeto compila sem erros.
 
 ## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-10-migrations-sem-ddl-em-get` (a criar)
+- **Branch:** `fix/TASK-10-migrations-sem-ddl-em-get` (PR #11 aberto, commit `3489227`, não integrada)
 - **Escopo permitido:** `Controllers/AdminController.cs` (`FixDb` e trecho DDL de `GerenciarTarefas`), `Migrations/` e `Data/DbInitializer.cs` se necessário para mover a criação/alteração de schema para migração idempotente.
 - **Fora de escopo:** telas, JS, regras de negócio e demais controllers.
 - **Critérios de aceite:**
-  - [ ] `FixDb` deixa de executar SQL de alteração de schema via GET (removida ou restrita a ambiente de desenvolvimento com proteção explícita).
-  - [ ] A criação da tabela `AdminTasks` não é mais feita dentro de `GerenciarTarefas`; passa a ser feita por migration/startup idempotente.
-  - [ ] `GerenciarTarefas` continua listando as tarefas normalmente.
-  - [ ] Projeto compila sem erros.
+  - [x] `FixDb` deixa de executar SQL de alteração de schema via GET (removida ou restrita a ambiente de desenvolvimento com proteção explícita).
+  - [x] A criação da tabela `AdminTasks` não é mais feita dentro de `GerenciarTarefas`; passa a ser feita por migration/startup idempotente.
+  - [x] `GerenciarTarefas` continua listando as tarefas normalmente.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0/0; app real + `travel_tester`. Sem nenhum `ExecuteSqlRaw`/DDL no `AdminController`; com `AdminTasks` removida, o startup a recria; `GET /Admin/FixDb` 404; `GerenciarTarefas` 200 e `CreateTask` persiste/exibe. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-11 - Endurecer autenticação: lockout e política de senha
 - **Status:** `Aguardando Aprovação`
