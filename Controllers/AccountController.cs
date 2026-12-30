@@ -73,7 +73,14 @@ public class AccountController : Controller
     public async Task<IActionResult> Login(string email, string password, bool rememberMe, string? returnUrl = null)
     {
         var user = await _userManager.FindByEmailAsync(email);
-        
+
+        if (user != null && await _userManager.IsLockedOutAsync(user))
+        {
+            // Mensagem genérica: não revela se a conta existe nem quando o bloqueio termina.
+            ModelState.AddModelError(string.Empty, "Invalid login attempt. If this account exists, it may be temporarily locked after too many failed attempts. Please try again later.");
+            return View();
+        }
+
         if (user != null)
         {
             bool passwordValid = false;
@@ -96,6 +103,7 @@ public class AccountController : Controller
             
             if (passwordValid)
             {
+                await _userManager.ResetAccessFailedCountAsync(user);
                 await _signInManager.SignInAsync(user, rememberMe);
                 
                 if (await _userManager.IsInRoleAsync(user, "Admin"))
@@ -110,9 +118,12 @@ public class AccountController : Controller
                 
                 return RedirectToAction("Index", "Home");
             }
+
+            // Conta as tentativas falhas (bloqueia após 5 conforme Program.cs) apenas para contas existentes.
+            await _userManager.AccessFailedAsync(user);
         }
 
-        ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+        ModelState.AddModelError(string.Empty, "Invalid login attempt. If this account exists, it may be temporarily locked after too many failed attempts. Please try again later.");
         return View();
     }
 
