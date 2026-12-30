@@ -14,12 +14,25 @@ public class AdminController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IConfiguration _configuration;
 
-    public AdminController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public AdminController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, IConfiguration configuration)
     {
         _context = context;
         _userManager = userManager;
+        _configuration = configuration;
     }
+
+    // Admin Master configurável: mesmo ponto de configuração do seed (Authentication:AdminEmail)
+    private string? AdminMasterEmail => _configuration["Authentication:AdminEmail"]?.Trim();
+
+    private bool IsAdminMaster =>
+        !string.IsNullOrEmpty(AdminMasterEmail) &&
+        string.Equals(User.Identity?.Name, AdminMasterEmail, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsMasterEmail(string? email) =>
+        !string.IsNullOrEmpty(AdminMasterEmail) &&
+        string.Equals(email, AdminMasterEmail, StringComparison.OrdinalIgnoreCase);
 
     public async Task<IActionResult> Index()
     {
@@ -108,6 +121,8 @@ public class AdminController : Controller
 
         ViewBag.CurrentPage = page;
         ViewBag.TotalPages = totalPages;
+        ViewData["AdminMasterEmail"] = AdminMasterEmail;
+        ViewData["IsAdminMaster"] = IsAdminMaster;
 
         return View(admins);
     }
@@ -116,7 +131,7 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AtualizarAdmin(string userId, string firstName, string lastName, string email, string phone, UserRole role, string newPassword)
     {
-        if (User.Identity?.Name != "admin@gmail.com")
+        if (!IsAdminMaster)
         {
             TempData["ErrorMessage"] = "Apenas o Admin Master tem permissão para editar outros administradores.";
             return RedirectToAction("GestaoUsuarios");
@@ -170,7 +185,7 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ExcluirUsuario(string userId)
     {
-        if (User.Identity?.Name != "admin@gmail.com")
+        if (!IsAdminMaster)
         {
             TempData["ErrorMessage"] = "Apenas o Admin Master pode excluir administradores.";
             return RedirectToAction("GestaoUsuarios");
@@ -179,7 +194,7 @@ public class AdminController : Controller
         var user = await _userManager.FindByIdAsync(userId);
         if (user == null) return NotFound();
 
-        if (user.Email == "admin@gmail.com")
+        if (IsMasterEmail(user.Email))
         {
             TempData["ErrorMessage"] = "O Admin Master não pode ser excluído.";
             return RedirectToAction("GestaoUsuarios");
