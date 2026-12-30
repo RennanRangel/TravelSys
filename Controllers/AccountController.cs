@@ -314,6 +314,7 @@ if (result.Succeeded)
             var result = await _userManager.UpdateAsync(user);
             if (!result.Succeeded) return Json(new { success = false, message = string.Join(", ", result.Errors.Select(e => e.Description)) });
             user = await _userManager.FindByIdAsync(user.Id);
+            if (user == null) return Json(new { success = false, message = "User not found." });
         }
 
         if (!string.IsNullOrEmpty(model.Email) && model.Email != user.Email)
