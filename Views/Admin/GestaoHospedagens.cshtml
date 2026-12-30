@@ -4,6 +4,8 @@
     ViewData["Title"] = "Gestão de Hospedagens";
 }
 
+@Html.AntiForgeryToken()
+
 <div class="mgmt-header">
     <h1>Gestão de Hospedagens</h1>
     <button class="btn btn-sm btn-outline-secondary" onclick="window.history.back()"><i class="fas fa-arrow-left"></i> Voltar</button>

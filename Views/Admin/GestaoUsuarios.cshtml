@@ -3,6 +3,8 @@
 @{
     ViewData["Title"] = "Gestão de Administradores";
     Layout = "~/Views/Shared/_AdminLayout.cshtml";
+    var adminMasterEmail = ViewData["AdminMasterEmail"] as string;
+    var isCurrentMaster = ViewData["IsAdminMaster"] is true;
 }
 
 <div class="mgmt-header mb-4">
@@ -49,7 +51,7 @@
                 }
                 @foreach (var user in Model)
                 {
-                    var isMaster = user.Email == "admin@gmail.com";
+                    var isMaster = !string.IsNullOrEmpty(adminMasterEmail) && string.Equals(user.Email, adminMasterEmail, StringComparison.OrdinalIgnoreCase);
                     <tr class="@(isMaster ? "admin-master-row" : "")">
                         <td>
                             <div class="d-flex align-items-center">
@@ -90,7 +92,7 @@
                         </td>
                         <td>@user.CreatedAt.ToString("dd/MM/yyyy")</td>
                         <td class="text-end">
-                            @if (User.Identity?.Name == "admin@gmail.com")
+                            @if (isCurrentMaster)
                             {
                                 <button class="btn btn-sm btn-mgmt-edit me-2 edit-admin-btn" 
                                         data-id="@user.Id" 
@@ -104,7 +106,7 @@
                                     <i class="fas fa-edit"></i> Editar
                                 </button>
                                 
-                                @if (user.Email != "admin@gmail.com")
+                                @if (!isMaster)
                                 {
                                     <form asp-action="ExcluirUsuario" method="post" class="d-inline-block" onsubmit="return confirm('Tem certeza que deseja excluir este administrador?')">
                                         <input type="hidden" name="userId" value="@user.Id" />
