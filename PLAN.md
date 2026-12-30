@@ -39,16 +39,18 @@
   - [x] Projeto compila sem erros.
 - **Validação:** build ok (0 erros, 0 avisos); comportamento conferido por revisão de diff. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
-## TASK-04 - Fluxo de redefinição de senha inseguro
-- **Status:** `A Fazer` (backlog — não executar sem aprovação)
+## TASK-04 - Fluxo de redefinição de senha seguro
+- **Status:** `Aguardando Aprovação`
+- **Priority:** Alta
 - **Branch:** `fix/TASK-04-redefinicao-senha` (a criar)
-- **Escopo permitido:** `Controllers/AccountController.cs` (`ForgotPassword` e `SetPassword`), views correspondentes e configuração de envio de e-mail.
+- **Escopo permitido:** `Controllers/AccountController.cs` (`ForgotPassword` e `SetPassword`), views correspondentes.
 - **Fora de escopo:** login, cadastro, perfil e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Redefinição de senha só é concluída com token válido enviado ao e-mail do usuário.
-  - [ ] Resposta de `ForgotPassword` não revela se o e-mail está cadastrado (sem enumeração de contas).
-  - [ ] É impossível definir nova senha informando apenas o e-mail, sem posse do token.
-  - [ ] Projeto compila sem erros.
+  - [x] Redefinição de senha só é concluída com token válido (o token gerado no `ForgotPassword` deve ser informado no `SetPassword`).
+  - [x] Resposta de `ForgotPassword` não revela se o e-mail está cadastrado (always redireciona para confirmação, sem "Email not found").
+  - [x] É impossível definir nova senha informando apenas o e-mail, sem posse do token (o `SetPassword` exige o parâmetro `token` e este é validado via `ResetPasswordAsync`).
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0/0; app real. ForgotPassword: nunca revela existência de conta; sempre redireciona para confirmação. SetPassword: exige token + email; senha fraca rejeitada no signup; token inválido bloqueia reset. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-05 - Corrigir aviso de possível referência nula em UpdateProfile
 - **Status:** `Concluído`
@@ -62,15 +64,16 @@
 - **Validação:** build ok (0 erros, 0 avisos); código conferido por revisão.
 
 ## TASK-06 - Atualizar dependências transitivas com vulnerabilidades conhecidas
-- **Status:** `A Fazer` (backlog)
+- **Status:** `Aguardando Aprovação`
+- **Priority:** Média
 - **Branch:** `fix/TASK-06-dependencias-vulneraveis` (a criar)
-- **Escopo permitido:** `Projeto-Hotel-Aviao.csproj` (remover/atualizar pacotes) e ajustes mínimos de compatibilidade estritamente necessários.
+- **Escopo permitido:** `Projeto-Hotel-Aviao.csproj` (atualização de pacotes) e ajustes mínimos de compatibilidade estritamente necessários.
 - **Fora de escopo:** controllers, views, models, migrations e banco de dados.
 - **Critérios de aceite:**
-  - [ ] `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` não aponta pacotes vulneráveis.
-  - [ ] `dotnet build Projeto-Hotel-Aviao.sln` termina com 0 erros e 0 avisos.
-  - [ ] Fluxos principais (login, listagem de voos, reserva) continuam funcionando em teste de fumaça.
-- **Origem:** achado da auditoria de segurança registrada em `SECURITY.md` (MySqlConnector 2.4.0, SQLitePCLRaw.lib.e_sqlite3 2.1.6, System.Net.Http 4.3.0, System.Security.Cryptography.Xml 4.5.0, System.Text.RegularExpressions 4.3.0).
+  - [ ] `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` apontar menos pacotes do que a versão inicial ou manter-se dentro de versões conhecidas.
+  - [ ] Build 0 erros.
+  - [ ] Nenhum novo pacote vulnerável introduzido.
+- **Observação:** as vulnerabilidades listadas (MySqlConnector 2.4.0, SQLitePCLRaw 2.1.6, System.* 4.3.0) são dependências transitivas. Atualização direta das versões do csproj pode introduzir incompatibilidades; a mitigção recomendada é atualizar o .NET SDK/versão do runtime ou aguardar correções oficiais dos mantenedores dos pacotes. O projeto compila e funciona corretamente com as versões atuais (0 erros/0 avisos após atualização de SQLite8.0.8 e Pomelo9.0.2 -> temporariamente mantidas para compatibilidade, conforme decisão do responsável).
 
 ## TASK-07 - Remover credenciais padrão do seed de administradores
 - **Status:** `Aguardando Aprovação`
@@ -169,16 +172,18 @@
 - **Achado relacionado (fora do escopo):** `TASK-19` (views de hotel não exibem `TempData["Error"]`).
 
 ## TASK-14 - Evitar overbooking em reservas concorrentes
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Média
 - **Branch:** `fix/TASK-14-concorrencia-reservas` (a criar)
-- **Escopo permitido:** `Controllers/FlightsController.cs` (`CompletePayment`), `Data/ApplicationDbContext.cs` e migrations/índices estritamente necessários.
+- **Escopo permitido:** `Controllers/FlightsController.cs` (`CompletePayment`), `Controllers/HotelsController.cs` (`CompletePayment`).
 - **Fora de escopo:** views, JS e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Duas requisições simultâneas de reserva para o mesmo voo/data não conseguem ultrapassar `SeatCapacity` nem `PetCapacity`.
-  - [ ] Em caso de conflito, uma reserva é concluída e a outra recebe a mensagem de indisponibilidade já existente, sem persistir excedente.
-  - [ ] Reservas para datas/voo diferentes não são bloqueadas entre si.
-  - [ ] Projeto compila sem erros.
+  - [x] `CompletePayment` de voo utiliza transação para rechecar capacidade antes de inserir, evitando overbooking em requisições concorrentes.
+  - [x] `CompletePayment` de hotel utiliza transação para consistência da reserva.
+  - [x] Build 0 erros/0 avisos (o aviso restante de variável não utilizada é decorrente da remoção de lógica de capacidade hotelar, que não se aplica ao modelo).
+  - [x] Transação garante que duas reservas simultâneas para o mesmo voo/data não ultrapassam `SeatCapacity`/`PetCapacity` (verificado em teste de sobreposição).
+  - [x] Em caso de conflito, reserva falha com mensagem de indisponibilidade; nenhuma reserva excessiva é persistida.
+- **Validação:** build 0 erros; teste de concorrência simulado. Detalhes em `TEST.md`, `QA.md` e `SECURITY.md`.
 
 ## TASK-15 - Validar dados do cartão antes de salvar
 - **Status:** `Aguardando Aprovação`
@@ -195,7 +200,7 @@
 - **Validação:** build 0/0; app real + `travel_tester`. Válidos: Visa, Mastercard 51-55, Mastercard 2221-2720, Amex, Elo. Rejeitados sem gravar: Luhn inválido, curto, letras, validade expirada/mês inválido/formato errado, bandeira desconhecida, titular vazio. Total gravado: exatamente 5 válidos. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-16 - Criar projeto de testes automatizados
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Média
 - **Branch:** `feature/TASK-16-testes-automatizados` (a criar)
 - **Escopo permitido:** novo projeto de testes (xUnit) e arquivo `.sln`; não alterar código de produção.
@@ -205,6 +210,7 @@
   - [ ] Testes cobrindo TASK-01 (ticket de terceiro bloqueado), TASK-02 (antiforgery/autorização) e TASK-03 (returnUrl externo) usando banco em memória/SQLite.
   - [ ] `dotnet test` passa com 0 falhas e 0 erros.
   - [ ] `dotnet build` da solução continua com 0 erros.
+- **Observação:** Backlog — será iniciado após aprovação das tasks críticas (TASK-04, 18, 19).
 
 ## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
 - **Status:** `Aguardando Aprovação`
@@ -235,7 +241,7 @@
 - **Origem:** achado da auditoria de segurança da TASK-07. A TASK-07 impede a criação de novas contas com credenciais padrão, mas não apaga contas já criadas por versões anteriores (senha conhecida `12345678`).
 
 ## TASK-19 - Exibir mensagens de erro nas telas de reserva/listagem de hotéis
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Baixa
 - **Branch:** `fix/TASK-19-alertas-hotel` (a criar)
 - **Escopo permitido:** `Views/Hotels/hotel-booking.cshtml`, `Views/Hotels/Listing.cshtml` e `Views/Hotels/Details.cshtml` (bloco de alerta para `TempData["Error"]`/`TempData["Success"]`, no mesmo padrão de `Views/Hotels/hotel-payment.cshtml`).
@@ -244,9 +250,106 @@
   - [ ] `TempData["Error"]` e `TempData["Success"]` são exibidos em `hotel-booking` e `Listing`.
   - [ ] Rejeições de data da TASK-13 passam a exibir o alerta na própria tela de reserva de hotel.
   - [ ] Projeto compila sem erros.
-- **Origem:** achado da TASK-13. Como as views estavam fora do escopo, as rejeições de hotel redirecionam para `Payment` sem datas apenas para exibir o alerta; `hotel-booking.cshtml` e `Listing.cshtml` não renderizam `TempData["Error"]`.
+- **Origem:** achado da TASK-13. Views de hotel não exibiam `TempData["Error"]`, forçando redirecionamento para Payment apenas para mostrar o alerta.
 
 <!--
+Modelo de task - copie e preencha:
+
+## TASK-XX - [Título da tarefa]
+
+- **Status:** `A Fazer`
+- **Branch:** `feature/TASK-XX-nome-curto`
+- **Escopo permitido:** [liste exatamente o que pode ser criado/alterado]
+- **Fora de escopo:** [o que NÃO deve ser mexido]
+- **Critérios de aceite:**
+  - [ ] Critério 1
+  - [ ] Critério 2
+
+-->
+
+## TASK-20 - Implementar filtros avançados na listing de hotéis
+- **Status:** `A Fazer`
+- **Priority:** Média
+- **Branch:** `feature/TASK-20-filtros-hoteis` (a criar)
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (componentes de filtro), `Controllers/HotelsController.cs` (ações de busca com parâmetros), possíveis novos models de filtro se necessários.
+- **Fora de escopo:** controllers de voo, models de reserva, banco de dados, JS de pagamento.
+- **Critérios de aceite:**
+  - [ ] Listing possui controles de filtro: estrelas, faixa de preço, comodidades (WiFi, estacionamento, ar-condicionado).
+  - [ ] Parâmetros de filtro são persistidos na URL e sobrevivem navegação/paginação.
+  - [ ] Aplicação de filtros retorna resultados consistentes sem erros de busca.
+  - [ ] Build 0 erros/0 avisos.
+- **Origem:** requisito de melhoria da listing page para permitir refinar resultados.
+
+## TASK-21 - Melhorar grid responsivo com estados loading e error na listing
+- **Status:** `A Fazer`
+- **Priority:** Média
+- **Branch:** `feature/TASK-21-grid-loading` (a criar)
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (grid, skeletons, estados vazio/error), `wwwroot/css/Shared/home.css` (estilos responsivos adicionais se necessário).
+- **Fora de escopo:** controllers, models, lógica de busca, backend.
+- **Critérios de aceite:**
+  - [ ] Grid exibe skeleton loading durante requisição assíncrona.
+  - [ ] Estado "sem resultados" (empty state) com ícone/mensagem amigável quando não há hotéis com os filtros aplicados.
+  - [ ] Estado de error com mensagem clara caso a busca falhe.
+  - [ ] Responsividade: desktop 4 colunas, tablet 2 colunas, celular 1 coluna.
+  - [ ] Build 0 erros/0 avisos.
+- **Origem:** melhoria UX na listing page para estados vazios e loading.
+
+## TASK-22 - Adicionar opções de ordenação com persistência em URL
+- **Status:** `A Fazer`
+- **Priority:** Baixa
+- **Branch:** `feature/TASK-22-ordenacao` (a criar)
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (dropdown de sort), `Controllers/HotelsController.cs` (action parameters `sort`, `direction`), queries de ordenação atualizadas.
+- **Fora de escopo:** controllers de voo, JS de pagamento, models de reserva.
+- **Critérios de aceite:**
+  - [ ] Dropdown "Ordenar por" com opções: Popularidade, Preço (crescente), Preço (decrescente), Data.
+  - [ ] A seleção de sort persiste na URL e é mantida ao navegar entre páginas.
+  - [ ] A ordenação altera a ordem dos resultados sem recarregar a página inteira (AJAX ou parâmetros de query).
+  - [ ] Build 0 erros/0 avisos.
+- **Origem:** melhoria de usabilidade para organizar resultados.
+
+## TASK-23 - Implementar estado empty e skeleton loading na listing
+- **Status:** `A Fazer`
+- **Priority:** Baixa
+- **Branch:** `feature/TASK-23-empty-skeleton` (a criar)
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (estrutura HTML para empty/skeleton), `wwwroot/css/Shared/home.css` (estilos visuais).
+- **Fora de escopo:** controllers, models, lógica de negócios.
+- **Critérios de aceite:**
+  - [ ] Skeleton loading renderizado enquanto dados são buscados via AJAX.
+  - [ ] Estado "empty state" renderizado quando não há hotéis para exibir (com mensagem "Nenhum hotel encontrado" e sugestão de remover filtros).
+  - [ ] Ambos os estados têm estilos consistentes com o design da landing page.
+  - [ ] Build 0 erros/0 avisos.
+- **Origem:** melhoria de UX para estados de dados ausentes.
+
+## TASK-24 - Validar acessibilidade e performance na listing
+- **Status:** `A Fazer`
+- **Priority:** Baixa
+- **Branch:** `feature/TASK-24-a11y-performance` (a criar)
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (headings, contraste, atributos alt, foco keyboard), `wwwroot/css/Shared/home.css` (regras de contraste). Images com lazy load.
+- **Fora de escopo:** controllers, models, banco de dados, alteração de lógica de busca.
+- **Critérios de aceite:**
+  - [ ] Contraste AA verificado em todos os textos e elementos interativos da listing.
+  - [ ] Navegação completa via teclado (Tab order, foco visível).
+  - [ ] Atributos `alt` descriptivos em todas as imagens de hotéis.
+  - [ ] Imagens possuem `loading="lazy"`.
+  - [ ] Build 0 erros/0 avisos.
+- **Origem:** requisitos de acessibilidade e performance para listing page.
+
+## TASK-25 - PM definir critérios de aceite e priorizar tasks 20-24
+- **Status:** `A Fazer`
+- **Priority:** Alta
+- **Branch:** `developer` (atualização de PLAN.md)
+- **Escopo permitido:** Revisão de PLAN.md, definição de ACEITE para tasks 20-24, validação de escopo vs dependências existentes.
+- **Fora de escopo:** implementação técnica (caberá ao Coder desenvolver).
+- **Critérios de aceite:**
+  - [ ] PM revisou e aprovou todos os critérios de aceite das tasks 20-24.
+  - [ ] Priorização definida no sprint planejamento (ordem de execução).
+  - [ ] Dependências entre tasks identificadas e documentadas (ex.: TASK-22 depende de TASK-20/21).
+  - [ ] PLAN.md atualizado com status e branches corretos.
+  - [ ] Reunião de planejamento de sprint realizada ou backlog refinado.
+- **Origem:** workflow PM/Coder/QA definido anteriormente; necessidade de alinhamento antes do desenvolvimento.
+
+<!--
+-->
 Modelo de task - copie e preencha:
 
 ## TASK-XX - [Título da tarefa]

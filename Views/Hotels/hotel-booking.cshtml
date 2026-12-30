@@ -46,6 +46,14 @@
             <h1>Revise sua hospedagem</h1>
             <p>Confira o quarto e informe as datas da sua estadia antes de seguir para o pagamento.</p>
         </div>
+        @if (TempData["Error"] is string errorMessage)
+        {
+            <div class="hotel-booking-alert" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> @errorMessage</div>
+        }
+        @if (TempData["Success"] is string successMessage)
+        {
+            <div class="hotel-booking-success" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i> @successMessage</div>
+        }
         <a class="booking-back-link" asp-controller="Hotels" asp-action="Details" asp-route-id="@Model.Id" asp-route-checkIn="@checkIn" asp-route-checkOut="@checkOut" asp-route-guests="@guests">
             <i class="fas fa-arrow-left" aria-hidden="true"></i> Voltar aos detalhes
         </a>

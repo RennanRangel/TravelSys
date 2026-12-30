@@ -7,29 +7,49 @@
     <link rel="stylesheet" href="~/css/Shared/home.css" asp-append-version="true">
 }
 
-<section class="home-hero">
+<header class="header header-enxuto">
     <div class="container">
-        <p class="home-hero-tagline">Melhores destinos ao redor do mundo</p>
-        <h1 class="home-hero-title">Viaje, explore e viva</h1>
-        <p class="home-hero-desc">Explore destinos selecionados com pacotes simples, conforto e segurança.</p>
-        <partial name="_HomeSearch" />
-    </div>
-</section>
-
-<section class="home-section" id="destinos">
-    <div class="container">
-        <div class="section-header">
-            <h2 class="section-title">Principais destinos</h2>
-            <p class="section-subtitle">Três destinos em destaque</p>
+        <div class="header-container">
+            <a class="logo" asp-controller="Home" asp-action="Index" aria-label="Travel - início">
+                <span class="logo-text">Travel</span>
+            </a>
+            
+            <nav class="nav-links-jadoo">
+                <a href="/#destinos" class="nav-link-jadoo">Destinos</a>
+                <a href="/Hotéis" class="nav-link-jadoo">Hotéis</a>                <a href="/Voos" class="nav-link-jadoo">Voos</a>
+            </nav>            
+            
+            <div class="header-actions-jadoo">
+                @if (User.Identity.IsAuthenticated)
+                {
+                    <a class="user-dropdown-profile-link" asp-controller="Account" asp-action="Index" aria-label="Abrir minha conta"><i class="fas fa-user-circle"></i></a>
+                    <button class="user-dropdown-btn" id="userDropdownBtn">
+                        <span>@User.Identity.Name</span>
+                        <i class="fas fa-chevron-down dropdown-arrow"></i>
+                    </button>
+                    <partial name="_AccountHeaderMenu" model='@("userDropdownMenu")' />
+                }
+                else
+                {
+                    <a href="/Account/Login" class="btn-login-jadoo">Entrar</a>
+                    <a href="/Account/Signup" class="btn-signup-jadoo">Cadastrar</a>
+                }
+            </div>
         </div>
-        <partial name="_HomeDestinations" />
     </div>
-</section>
+</header>
 
-<section class="home-section">
-    <div class="container">
-        <partial name="_HomeProof" />
-    </div>
-</section>
+<!-- 1. Hero -->
+<section class="hero">    <div class="container">        <div class="hero-grid">            
+                <div class="hero-content">                    <h1>Sua próxima viagem, sem complicação</h1>                    <p class="hero-desc">Explore destinos incríveis com conforto e segurança.</p>                    
+                    <form class="hero-search" asp-controller="Flights" asp-action="Listing" method="get">                        <div class="search-group">                            <label for="hero-destino">Destino</label>                            <input type="text" id="hero-destino" name="location" placeholder="Digite um destino" list="hero-local-list" autocomplete="off">                            <datalist id="hero-local-list">                                <option>Rio de Janeiro</option>                                <option>São Paulo</option>                                <option>Buenos Aires</option>                                <option>Madrid</option>                                <option>Paris</option                            </datalist>                        </div>                                                <div class="search-group">                            <label for="hero-data">Data</label>                            <input type="text" id="hero-data" name="checkIn" placeholder="DD/MM/AAAA" autocomplete="off">                        </div>                                                <button type="submit" class="btn-cta">Buscar</button>                    </form>                </div>                                <div class="hero-image">                    <div class="hero-image-placeholder">                        <h3 style="color: var(--color-accent);">Viagens</h3>                    </div>                </div>            </div>        </div>    </div></section>
 
-<partial name="_HomeCta" />
+<!-- 2. Destinos --><section class="destinos" id="destinos">    <div class="container">        <div class="destinos-header">            <h2>Destinos populares</h2>            <p class="destinos-subtitle">Escolha o seu próximo destino</p>        </div>                <div class="destinos-grid">            <div class="destino-card">                <div class="destino-imagem">                    <img src="https://images.unsplash.com/photo-1552832230-c0197dd311b5?w=400&q=80" alt="Rio de Janeiro" />                </div>                <div class="destino-info">                    <h3 class="destino-titulo">Rio de Janeiro</h3>                    <p class="destino-duracao">Viagem de 7 dias</p>                </div>            </div>                        <div class="destino-card">                <div class="destino-imagem">                    <img src="https://images.unsplash.com/photo-1516588323314-f062ed2177b4?w=400&q=80" alt="São Paulo" />                </div>                <div class="destino-info">                    <h3 class="destino-titulo">São Paulo</h3>                    <p class="destino-duracao">Viagem de 5 dias</p>                </div>            </div>                        <div class="destino-card">                <div class="destino-imagem">                    <img src="https://images.unsplash.com/photo-1489125861248-7b82517f6c9d?w=400&q=80" alt="Buenos Aires" />                </div>                <div class="destino-info">                    <h3 class="destino-titulo">Buenos Aires</h3>                    <p class="destino-duracao">Viagem de 10 dias</p>                </div>            </div>        </div>    </div></section>
+
+<!-- 3. Roteiro (apenas um bloco) --><section class="roteiro">    <div class="container">        <div class="roteiro-conteudo">            <h2>Como funciona</h2>            <p>É simples: 1. Escolha o destino 2. Selecione as datas 3. Confirme a reserva</p>        </div>    </div></section>
+
+<!-- 4. CTA final --><section class="cta-final">    <div class="container">        <div class="cta-conteudo">            <h2>Pronto para viajar?</h2>            <p>Comece a planejar a sua próxima aventura agora mesmo.</p>            <a href="/Flights" class="btn-cta-final">Buscar Voos</a>        </div>    </div></section>
+
+<!-- 5. Footer --><footer class="footer">    <div class="container">        <div class="footer-conteudo">            <div class="footer-logo">                <span class="logo-text">Travel</span>            </div>             <div class="footer-links">                <a href="/Home/Quem-somos">Quem Somos</a>                <a href="/Home/Ajuda">Ajuda</a>                <a href="/Home/Contato">Contato</a>            </div>            <div class="footer-direitos">                <p>Todos os direitos reservados © 2026 Travel</p>            </div>        </div>    </div></footer>
+
+@section Scripts {    <script src="~/js/Shared/home.js" asp-append-version="true"></script>}

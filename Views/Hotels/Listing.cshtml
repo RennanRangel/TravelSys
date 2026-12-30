@@ -145,6 +145,38 @@
                     </div>
                 </div>
 
+                <div class="filter-section">
+                    <div class="filter-header">
+                        <h4>Estrelas</h4>
+                        <i class="fas fa-chevron-up"></i>
+                    </div>
+                    <div class="filter-content">
+                        @{
+                            var selectedStars = ViewData["SelectedStars"] as int[] ?? new int[0];
+                        }
+                        <label class="checkbox-option">
+                            <input type="checkbox" name="rating" value="1" @(selectedStars.Contains(1) ? "checked" : "")>
+                            <span>1 Estrella</span>
+                        </label>
+                        <label class="checkbox-option">
+                            <input type="checkbox" name="rating" value="2" @(selectedStars.Contains(2) ? "checked" : "")>
+                            <span>2 Estrelas</span>
+                        </label>
+                        <label class="checkbox-option">
+                            <input type="checkbox" name="rating" value="3" @(selectedStars.Contains(3) ? "checked" : "")>
+                            <span>3 Estrelas</span>
+                        </label>
+                        <label class="checkbox-option">
+                            <input type="checkbox" name="rating" value="4" @(selectedStars.Contains(4) ? "checked" : "")>
+                            <span>4 Estrelas</span>
+                        </label>
+                        <label class="checkbox-option">
+                            <input type="checkbox" name="rating" value="5" @(selectedStars.Contains(5) ? "checked" : "")>
+                            <span>5 Estrelas</span>
+                        </label>
+                    </div>
+                </div>
+
                 <button type="submit" class="btn-apply-filters">Aplicar Filtros</button>
             </form>
         </aside>
@@ -173,7 +205,17 @@
             <section class="flight-section" aria-labelledby="hotel-search-results-title">
                 <div class="flight-section-heading">
                     <h2 id="hotel-search-results-title">Com base na sua busca@(string.IsNullOrWhiteSpace(searchLocation) ? "" : $" em {searchLocation}")</h2>
-                    <div class="carousel-controls"><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="-1" aria-label="Hospedagens anteriores"><i class="fas fa-chevron-left"></i></button><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="1" aria-label="Próximas hospedagens"><i class="fas fa-chevron-right"></i></button></div>
+<div class="hotel-search-alert">
+    @if (TempData["Error"] is string errorMessage)
+    {
+        <div class="alert alert-danger" role="alert"><i class="fas fa-circle-exclamation"></i> @errorMessage</div>
+    }
+    @if (TempData["Success"] is string successMessage)
+    {
+        <div class="alert alert-success" role="status"><i class="fas fa-circle-check"></i> @successMessage</div>
+    }
+</div>
+<div class="carousel-controls"><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="-1" aria-label="Hospedagens anteriores"><i class="fas fa-chevron-left"></i></button><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="1" aria-label="Próximas hospedagens"><i class="fas fa-chevron-right"></i></button></div>
                 </div>
                 @if (Model.Any())
                 {
@@ -234,6 +276,17 @@
                         <i class="fas fa-user-friends"></i>
                         <input type="text" name="guests" placeholder="Hóspedes">
                     </div>
+                    <div class="search-field">
+                        <label class="sr-only">Ordenar por</label>
+                        <select name="sortOrder" class="sort-select" onchange="this.form.submit()">
+                            <option value="" selected="@(ViewData["CurrentSort"] == null || ViewData["CurrentSort"] to string"")">Padrão</option>
+                            <option value="price_asc" @(ViewData["CurrentSort"]?.ToString() == "price_asc" ? "selected" : "")>Preço: menor para maior</option>
+                            <option value="price_desc" @(ViewData["CurrentSort"]?.ToString() == "price_desc" ? "selected" : "")>Preço: maior para menor</option>
+                            <option value="rating" @(ViewData["CurrentSort"]?.ToString() == "rating" ? "selected" : "")>Avaliação</option>
+                            <option value="name_asc" @(ViewData["CurrentSort"]?.ToString() == "name_asc" ? "selected" : "")>Nome: A-Z</option>
+                            <option value="name_desc" @(ViewData["CurrentSort"]?.ToString() == "name_desc" ? "selected" : "")>Nome: Z-A</option>
+                        </select>
+                    </div>
                     <button type="submit" class="btn-search-listing">
                         <i class="fas fa-search"></i>
                     </button>
@@ -247,12 +300,27 @@
 
             
             <div class="property-grid">
-                @if (!Model.Any())
+                @if (ViewData["Loading"] is bool loading && loading)
+                {
+                    <div class="skeleton-loading">
+                        @for (int i = 0; i < 3; i++)
+                        {
+                            <div class="skeleton-card">
+                                <div class="skeleton-img skeleton-height"></div>
+                                <div class="skeleton-body">
+                                    <div class="skeleton-row skeleton-width-70"></div>
+                                    <div class="skeleton-row skeleton-width-50"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (!Model.Any())
                 {
                     <div class="no-results">
-                        <i class="fas fa-search fa-3x"></i>
-                        <p>Nenhum hotel encontrado. Tente outros critérios de busca.</p>
-                        <a href="/Hotels" class="btn-back">Voltar para Hotéis</a>
+                        <i class="fas fa-hotel fa-3x"></i>
+                        <p>Nenhum hotel encontrado para os filtros selecionados.</p>
+                        <a href="/Hotels/Listing" class="btn-back">Limpar filtros</a>
                     </div>
                 }
 
