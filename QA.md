@@ -141,3 +141,15 @@
   - [x] `GerenciarTarefas` continua listando normalmente.
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
+
+## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
+- **PR / Task:** `fix/TASK-17-admin-master-configuravel` (aguardando aprovação).
+- **Escopo:** `Controllers/AdminController.cs` (checagens de Admin Master), `Views/Admin/GestaoUsuarios.cshtml` e remoção de `wwwroot/js/Account/auth.js` (sem uso).
+- **Critérios de aceite:**
+  - [x] E-mail do Admin Master vem de `Authentication:AdminEmail` (ponto único, mesma chave do seed).
+  - [x] Admin configurado edita/exclui demais administradores e vê os botões.
+  - [x] Conta mestre protegida contra autoexclusão.
+  - [x] `auth.js`: removido por não ser usado por nenhuma view.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observação:** o `UPDATE` com `admin@gmail.com` em `DbInitializer` é resolvido pela TASK-07 (PR #6) na integração.

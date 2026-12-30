@@ -246,3 +246,24 @@
 ### Limitações e observações
 - A criação idempotente permanece no `DbInitializer` (startup), padrão pré-existente do projeto; não foram criadas migrations EF novas porque o schema real diverge das migrations antigas (fora do escopo).
 - `FixDb` não era referenciada por nenhuma view/JS (grep sem resultados).
+
+## Ciclo TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
+- **PR / Task:** `fix/TASK-17-admin-master-configuravel`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-17-admin-master-configuravel` (base `developer`); diff em `Controllers/AdminController.cs`, `Views/Admin/GestaoUsuarios.cshtml` e remoção de `wwwroot/js/Account/auth.js`.
+- **Ambiente:** app real `http://127.0.0.1:5097` (`Development`) + `travel_tester` (recriado/descartado); master = `Authentication__AdminEmail=master.t17@example.com`, segundo admin via `Admin2*`.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Código: hardcode | nenhum `admin@gmail.com` em controller/view | grep sem ocorrências; `auth.js` removido (não referenciado por nenhuma view) | - | Passou |
+| Master configurado em `GestaoUsuarios` | badge Admin Master, botões editar/excluir visíveis | 200; badge presente; `edit-admin-btn` presente; 1 form `ExcluirUsuario` (apenas para o não-master) | - | Passou |
+| Master tenta se autoexcluir | bloqueado | 302; master continua existindo (1) | - | Passou |
+| Master edita segundo admin | altera dados | 302; `FirstName=EditadoPeloMaster` no banco | - | Passou |
+| Segundo admin (não-master) em `GestaoUsuarios` | sem botões, "Somente Master" | 200; sem `edit-admin-btn`; texto presente; 0 forms de exclusão | - | Passou |
+| Não-master tenta editar o master (POST direto) | bloqueado, banco inalterado | 302; `FirstName` do master inalterado (`Admin`) | - | Passou |
+| Master exclui segundo admin | remove apenas o segundo | 302; segundo = 0, master = 1 | - | Passou |
+
+### Limitações e observações
+- O `DbInitializer` da `developer` ainda contém o `UPDATE ... WHERE Email='admin@gmail.com'` pré-existente; esse trecho é removido pela **TASK-07** (PR #6) — na integração das duas branches ele desaparece.
+- Sem `Authentication:AdminEmail` configurado, nenhum usuário é tratado como Master (comportamento seguro; ninguém edita/exclui admins).

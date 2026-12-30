@@ -206,17 +206,18 @@
   - [ ] `dotnet build` da solução continua com 0 erros.
 
 ## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
-- **Status:** `A Fazer` (depende da aprovação da TASK-07)
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-17-admin-master-configuravel` (a criar)
+- **Branch:** `fix/TASK-17-admin-master-configuravel` (PR #12 aberto, commits `7c58bac`+`4382350`, não integrada)
 - **Escopo permitido:** `Controllers/AdminController.cs` (checagens de Admin Master em `AtualizarAdmin` e `ExcluirUsuario`), `Views/Admin/GestaoUsuarios.cshtml` (marcação/visibilidade do Admin Master) e `wwwroot/js/Account/auth.js` (função `isAdmin`, se o arquivo continuar no projeto).
 - **Fora de escopo:** regras de negócio, demais controllers, models, banco e migrations.
 - **Critérios de aceite:**
-  - [ ] O e-mail do Admin Master deixa de ser fixo no código; passa a vir da configuração `Authentication:AdminEmail` (mesma chave do seed) ou de claim/permissão equivalente, com um único ponto de definição.
-  - [ ] O admin configurado em `Authentication:AdminEmail` consegue editar e excluir os demais administradores em `/Admin/GestaoUsuarios` e vê os botões correspondentes.
-  - [ ] A conta mestre continua protegida contra autoexclusão.
-  - [ ] `wwwroot/js/Account/auth.js` deixa de comparar o e-mail com `admin@gmail.com` ou é removido se não for usado por nenhuma view.
-  - [ ] Projeto compila sem erros.
+  - [x] O e-mail do Admin Master deixa de ser fixo no código; passa a vir da configuração `Authentication:AdminEmail` (mesma chave do seed) ou de claim/permissão equivalente, com um único ponto de definição.
+  - [x] O admin configurado em `Authentication:AdminEmail` consegue editar e excluir os demais administradores em `/Admin/GestaoUsuarios` e vê os botões correspondentes.
+  - [x] A conta mestre continua protegida contra autoexclusão.
+  - [x] `wwwroot/js/Account/auth.js` deixa de comparar o e-mail com `admin@gmail.com` ou é removido se não for usado por nenhuma view.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0/0; app real + `travel_tester` com master+segundo admin configurados. Master vê badge/botões, edita e exclui o segundo, autoexclusão bloqueada; não-master sem botões e POST bloqueado (banco inalterado); nenhum `admin@gmail.com` no controller/view. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 - **Origem:** achado da revisão da TASK-07. Com a remoção do admin padrão, nenhum admin configurado atende mais `admin@gmail.com`: `AtualizarAdmin`/`ExcluirUsuario` retornam "Apenas o Admin Master..." e a view `GestaoUsuarios` esconde os botões de editar/excluir. O `auth.js` não é carregado por nenhuma view atual (código legado).
 
 ## TASK-18 - Remover ou rotacionar contas de administrador padrão em bancos já existentes

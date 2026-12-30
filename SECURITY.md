@@ -103,3 +103,11 @@
   - GETs não alteram mais schema (elimina mutação de estado via GET e superfície de DDL executável por admin via simples navegação).
   - DDL restante fica restrito ao startup (`DbInitializer`) com `IF NOT EXISTS`/checagem de colunas — comportamento pré-existente mantido.
 - **Veredito:** `Liberado`.
+
+## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
+- **PR / Task:** `fix/TASK-17-admin-master-configuravel`.
+- **Arquivos revisados:** `Controllers/AdminController.cs`, `Views/Admin/GestaoUsuarios.cshtml`, `wwwroot/js/Account/auth.js` (removido).
+- **Achados:**
+  - Elimina a conta fixa conhecida como única com poder de editar/excluir admins; sem configuração, o papel Master fica vazio (fail-closed).
+  - Comparação case-insensitive de e-mail; proteção contra autoexclusão mantida no servidor (não só na view).
+- **Veredito:** `Liberado`.
