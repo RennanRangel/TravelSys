@@ -5,36 +5,39 @@
 > Padrão de branch (Git Flow): nova funcionalidade `feature/TASK-XX-nome` (de `developer` → `developer`); correção `fix/TASK-XX-nome` (de `developer` → `developer`); versão `release/vX.Y.Z` (de `developer` → `master` e `developer`); urgência `hotfix/vX.Y.Z-nome` (de `master` → `master` e `developer`).
 
 ## TASK-01 - Restringir acesso ao ticket de voo ao próprio usuário
-- **Status:** `A Fazer`
-- **Branch:** `fix/TASK-01-ticket-voo-autorizacao`
+- **Status:** `Aguardando Aprovação`
+- **Branch:** `fix/TASK-01-ticket-voo-autorizacao` (não integrada)
 - **Escopo permitido:** `Controllers/FlightsController.cs`, somente a ação `Ticket`.
 - **Fora de escopo:** demais ações e controllers, views, models, migrations e banco de dados.
 - **Critérios de aceite:**
-  - [ ] `Flights/Ticket` só exibe a reserva quando `UserId` ou `UserEmail` pertencem ao usuário autenticado.
-  - [ ] Reserva de terceiro, id inexistente ou não numérico redireciona para `Account/Index` (aba `bookings`) com mensagem de erro, sem revelar dados da reserva.
-  - [ ] Removido o fallback que renderizava a view `flight-ticket` a partir de um id de voo.
-  - [ ] Projeto compila sem erros.
+  - [x] `Flights/Ticket` só exibe a reserva quando `UserId` ou `UserEmail` pertencem ao usuário autenticado.
+  - [x] Reserva de terceiro, id inexistente ou não numérico redireciona para `Account/Index` (aba `bookings`) com mensagem de erro, sem revelar dados da reserva.
+  - [x] Removido o fallback que renderizava a view `flight-ticket` a partir de um id de voo.
+  - [x] Projeto compila sem erros.
+- **Validação:** build ok (0 erros, 0 avisos); comportamento conferido por revisão de diff. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
 ## TASK-02 - Reforçar autorização e proteção CSRF em ações de escrita
-- **Status:** `A Fazer`
-- **Branch:** `fix/TASK-02-protecao-escrita-csrf`
+- **Status:** `Aguardando Aprovação`
+- **Branch:** `fix/TASK-02-protecao-escrita-csrf` (não integrada)
 - **Escopo permitido:** `Controllers/AccountController.cs` (atributos em `UpdateProfile`, `DeleteFlightBooking` e `DeleteStayBooking`), `Controllers/FlightsController.cs` (atributos em `CompletePayment` e `Create`) e `Controllers/HotelsController.cs` (atributo em `Create`).
 - **Fora de escopo:** regras de negócio, views, JavaScript, models e rotas.
 - **Critérios de aceite:**
-  - [ ] `Flights/CompletePayment` exige usuário autenticado (`[Authorize]`).
-  - [ ] `Flights/Create` e `Hotels/Create` exigem papel `Admin` (`[Authorize(Roles = "Admin")]`).
-  - [ ] `UpdateProfile`, `DeleteFlightBooking` e `DeleteStayBooking` validam o token antiforgery (o `wwwroot/js/Account/account.js` já envia o header `RequestVerificationToken`).
-  - [ ] Projeto compila sem erros.
+  - [x] `Flights/CompletePayment` exige usuário autenticado (`[Authorize]`).
+  - [x] `Flights/Create` e `Hotels/Create` exigem papel `Admin` (`[Authorize(Roles = "Admin")]`).
+  - [x] `UpdateProfile`, `DeleteFlightBooking` e `DeleteStayBooking` validam o token antiforgery (o `wwwroot/js/Account/account.js` já envia o header `RequestVerificationToken`).
+  - [x] Projeto compila sem erros.
+- **Validação:** build ok (0 erros, 0 avisos); JS conferido por revisão. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
 ## TASK-03 - Impedir redirecionamento aberto no controller de cartões
-- **Status:** `A Fazer`
-- **Branch:** `fix/TASK-03-redirecionamento-cartao`
+- **Status:** `Aguardando Aprovação`
+- **Branch:** `fix/TASK-03-redirecionamento-cartao` (não integrada)
 - **Escopo permitido:** `Controllers/CardsController.cs`.
 - **Fora de escopo:** views, JavaScript, models, outros controllers e banco de dados.
 - **Critérios de aceite:**
-  - [ ] `AddCard` e `DeleteCard` só redirecionam para `returnUrl` local; qualquer outro valor (externo, vazio ou inválido) redireciona para `Account/Index` (aba `payments`).
-  - [ ] Falha ao salvar cartão exibe mensagem genérica, sem expor `ex.Message`.
-  - [ ] Projeto compila sem erros.
+  - [x] `AddCard` e `DeleteCard` só redirecionam para `returnUrl` local; qualquer outro valor (externo, vazio ou inválido) redireciona para `Account/Index` (aba `payments`).
+  - [x] Falha ao salvar cartão exibe mensagem genérica, sem expor `ex.Message`.
+  - [x] Projeto compila sem erros.
+- **Validação:** build ok (0 erros, 0 avisos); comportamento conferido por revisão de diff. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
 ## TASK-04 - Fluxo de redefinição de senha inseguro
 - **Status:** `A Fazer` (backlog — não executar sem aprovação)
@@ -46,6 +49,17 @@
   - [ ] Resposta de `ForgotPassword` não revela se o e-mail está cadastrado (sem enumeração de contas).
   - [ ] É impossível definir nova senha informando apenas o e-mail, sem posse do token.
   - [ ] Projeto compila sem erros.
+
+## TASK-05 - Corrigir aviso de possível referência nula em UpdateProfile
+- **Status:** `Aguardando Aprovação`
+- **Branch:** `fix/TASK-05-aviso-nulidade-perfil` (não integrada)
+- **Escopo permitido:** `Controllers/AccountController.cs`, somente a ação `UpdateProfile`.
+- **Fora de escopo:** demais ações e controllers, views, JavaScript, models e banco de dados.
+- **Critérios de aceite:**
+  - [x] Após recarregar o usuário com `FindByIdAsync`, o retorno nulo é tratado antes de acessar `user.Email`.
+  - [x] Em caso de usuário não encontrado, a ação retorna JSON `{ success = false }` sem lançar exceção.
+  - [x] `dotnet build Projeto-Hotel-Aviao.sln` termina com 0 erros e 0 avisos.
+- **Validação:** build ok (0 erros, 0 avisos); código conferido por revisão.
 
 <!--
 Modelo de task - copie e preencha:
