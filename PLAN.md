@@ -5,8 +5,8 @@
 > Padrão de branch (Git Flow): nova funcionalidade `feature/TASK-XX-nome` (de `developer` → `developer`); correção `fix/TASK-XX-nome` (de `developer` → `developer`); versão `release/vX.Y.Z` (de `developer` → `master` e `developer`); urgência `hotfix/vX.Y.Z-nome` (de `master` → `master` e `developer`).
 
 ## TASK-01 - Restringir acesso ao ticket de voo ao próprio usuário
-- **Status:** `Aguardando Aprovação`
-- **Branch:** `fix/TASK-01-ticket-voo-autorizacao` (não integrada)
+- **Status:** `Concluído`
+- **Branch:** `fix/TASK-01-ticket-voo-autorizacao` (integrada via PR #2)
 - **Escopo permitido:** `Controllers/FlightsController.cs`, somente a ação `Ticket`.
 - **Fora de escopo:** demais ações e controllers, views, models, migrations e banco de dados.
 - **Critérios de aceite:**
@@ -17,8 +17,8 @@
 - **Validação:** build ok (0 erros, 0 avisos); comportamento conferido por revisão de diff. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
 ## TASK-02 - Reforçar autorização e proteção CSRF em ações de escrita
-- **Status:** `Aguardando Aprovação`
-- **Branch:** `fix/TASK-02-protecao-escrita-csrf` (não integrada)
+- **Status:** `Concluído`
+- **Branch:** `fix/TASK-02-protecao-escrita-csrf` (integrada via PR #3)
 - **Escopo permitido:** `Controllers/AccountController.cs` (atributos em `UpdateProfile`, `DeleteFlightBooking` e `DeleteStayBooking`), `Controllers/FlightsController.cs` (atributos em `CompletePayment` e `Create`) e `Controllers/HotelsController.cs` (atributo em `Create`).
 - **Fora de escopo:** regras de negócio, views, JavaScript, models e rotas.
 - **Critérios de aceite:**
@@ -29,8 +29,8 @@
 - **Validação:** build ok (0 erros, 0 avisos); JS conferido por revisão. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
 ## TASK-03 - Impedir redirecionamento aberto no controller de cartões
-- **Status:** `Aguardando Aprovação`
-- **Branch:** `fix/TASK-03-redirecionamento-cartao` (não integrada)
+- **Status:** `Concluído`
+- **Branch:** `fix/TASK-03-redirecionamento-cartao` (integrada via PR #4)
 - **Escopo permitido:** `Controllers/CardsController.cs`.
 - **Fora de escopo:** views, JavaScript, models, outros controllers e banco de dados.
 - **Critérios de aceite:**
@@ -51,8 +51,8 @@
   - [ ] Projeto compila sem erros.
 
 ## TASK-05 - Corrigir aviso de possível referência nula em UpdateProfile
-- **Status:** `Aguardando Aprovação`
-- **Branch:** `fix/TASK-05-aviso-nulidade-perfil` (não integrada)
+- **Status:** `Concluído`
+- **Branch:** `fix/TASK-05-aviso-nulidade-perfil` (integrada via PR #5)
 - **Escopo permitido:** `Controllers/AccountController.cs`, somente a ação `UpdateProfile`.
 - **Fora de escopo:** demais ações e controllers, views, JavaScript, models e banco de dados.
 - **Critérios de aceite:**
@@ -71,6 +71,131 @@
   - [ ] `dotnet build Projeto-Hotel-Aviao.sln` termina com 0 erros e 0 avisos.
   - [ ] Fluxos principais (login, listagem de voos, reserva) continuam funcionando em teste de fumaça.
 - **Origem:** achado da auditoria de segurança registrada em `SECURITY.md` (MySqlConnector 2.4.0, SQLitePCLRaw.lib.e_sqlite3 2.1.6, System.Net.Http 4.3.0, System.Security.Cryptography.Xml 4.5.0, System.Text.RegularExpressions 4.3.0).
+
+## TASK-07 - Remover credenciais padrão do seed de administradores
+- **Status:** `A Fazer`
+- **Prioridade:** Crítica
+- **Branch:** `fix/TASK-07-seed-sem-credenciais-padrao` (a criar)
+- **Escopo permitido:** `Data/DbInitializer.cs`, `Program.cs` (validação de configuração) e `README.md` (instruções de configuração).
+- **Fora de escopo:** controllers, views, models, migrations e banco de dados.
+- **Critérios de aceite:**
+  - [ ] Remover os fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678` do seed.
+  - [ ] Administradores só são criados quando e-mail e senha vierem de configuração segura (user-secrets ou variáveis de ambiente), nunca do repositório.
+  - [ ] Sem configuração, o app inicia sem criar admin e registra um aviso claro no log.
+  - [ ] `README.md` explica como configurar as credenciais com segurança.
+  - [ ] Projeto compila sem erros.
+
+## TASK-08 - Exigir antiforgery em todas as ações POST do AdminController e enviar o token nos JS de admin
+- **Status:** `A Fazer`
+- **Prioridade:** Alta
+- **Branch:** `fix/TASK-08-antiforgery-admin` (a criar)
+- **Escopo permitido:** `Controllers/AdminController.cs` (atributos `[ValidateAntiForgeryToken]` nas ações POST que ainda não têm), `wwwroot/js/Admin/admin-tasks.js`, `wwwroot/js/Admin/admin-management.js` e views de `Views/Admin/` necessárias para expor o token.
+- **Fora de escopo:** regras de negócio, models, banco e demais controllers.
+- **Critérios de aceite:**
+  - [ ] Todas as ações POST do `AdminController` rejeitam requisição sem token antiforgery (HTTP 400).
+  - [ ] `admin-tasks.js` e `admin-management.js` enviam o header `RequestVerificationToken` nos `fetch` de POST (tokens via campo oculto ou meta tag nas views).
+  - [ ] Fluxos de salvar admin, criar/editar/excluir voo e hotel, exclusão em massa e gerenciar tarefas continuam funcionando com token válido.
+  - [ ] Projeto compila sem erros.
+
+## TASK-09 - Validar uploads de imagem no AdminController
+- **Status:** `A Fazer`
+- **Prioridade:** Alta
+- **Branch:** `fix/TASK-09-validacao-uploads` (a criar)
+- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers privados necessários.
+- **Fora de escopo:** views, models, banco e demais controllers.
+- **Critérios de aceite:**
+  - [ ] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
+  - [ ] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
+  - [ ] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
+  - [ ] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
+  - [ ] Projeto compila sem erros.
+
+## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
+- **Status:** `A Fazer`
+- **Prioridade:** Alta
+- **Branch:** `fix/TASK-10-migrations-sem-ddl-em-get` (a criar)
+- **Escopo permitido:** `Controllers/AdminController.cs` (`FixDb` e trecho DDL de `GerenciarTarefas`), `Migrations/` e `Data/DbInitializer.cs` se necessário para mover a criação/alteração de schema para migração idempotente.
+- **Fora de escopo:** telas, JS, regras de negócio e demais controllers.
+- **Critérios de aceite:**
+  - [ ] `FixDb` deixa de executar SQL de alteração de schema via GET (removida ou restrita a ambiente de desenvolvimento com proteção explícita).
+  - [ ] A criação da tabela `AdminTasks` não é mais feita dentro de `GerenciarTarefas`; passa a ser feita por migration/startup idempotente.
+  - [ ] `GerenciarTarefas` continua listando as tarefas normalmente.
+  - [ ] Projeto compila sem erros.
+
+## TASK-11 - Endurecer autenticação: lockout e política de senha
+- **Status:** `A Fazer`
+- **Prioridade:** Alta
+- **Branch:** `fix/TASK-11-lockout-politica-senha` (a criar)
+- **Escopo permitido:** `Program.cs` (opções de Identity), `Controllers/AccountController.cs` (ação `Login`) e views de login/erro necessárias para exibir a mensagem de bloqueio.
+- **Fora de escopo:** cadastro, recuperação de senha (TASK-04), demais controllers e banco.
+- **Critérios de aceite:**
+  - [ ] Login passa a contabilizar tentativas falhas e bloqueia temporariamente a conta após 5 tentativas seguidas (ex.: 5 minutos), desbloqueando após o período.
+  - [ ] Login válido continua funcionando e zera o contador de falhas.
+  - [ ] Senha passa a exigir no mínimo 8 caracteres, com pelo menos uma letra e um número.
+  - [ ] Mensagem de bloqueio é exibida ao usuário; não revela se o e-mail existe.
+  - [ ] Projeto compila sem erros.
+
+## TASK-12 - Handlers de exceção e HTTPS por ambiente
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `fix/TASK-12-erros-e-https-por-ambiente` (a criar)
+- **Escopo permitido:** `Program.cs` e, se necessário, uma view de erro em `Views/Shared/`.
+- **Fora de escopo:** controllers, models, banco e qualquer outra configuração.
+- **Critérios de aceite:**
+  - [ ] `UseDeveloperExceptionPage` só é usado em `Development`.
+  - [ ] Em produção, exceções não tratadas caem em página de erro amigável sem detalhes técnicos.
+  - [ ] `UseHsts` e `UseHttpsRedirection` são habilitados fora de `Development`.
+  - [ ] Projeto compila sem erros.
+
+## TASK-13 - Validar datas de viagem e hospedagem
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `fix/TASK-13-validacao-datas-reservas` (a criar)
+- **Escopo permitido:** `Controllers/FlightsController.cs` (`Booking`, `Payment`, `CompletePayment`) e `Controllers/HotelsController.cs` (`Booking`, `Payment`, `CompletePayment`).
+- **Fora de escopo:** views, JS, models, banco e telas de listagem.
+- **Critérios de aceite:**
+  - [ ] Reservas de voo rejeitam data de ida anterior a hoje e data de volta anterior à ida.
+  - [ ] Reservas de hotel rejeitam check-in anterior a hoje e check-out menor ou igual ao check-in.
+  - [ ] As rejeições exibem mensagem clara e não criam reserva nem redirecionam para pagamento com dados inválidos.
+  - [ ] Reservas com datas válidas continuam funcionando.
+  - [ ] Projeto compila sem erros.
+
+## TASK-14 - Evitar overbooking em reservas concorrentes
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `fix/TASK-14-concorrencia-reservas` (a criar)
+- **Escopo permitido:** `Controllers/FlightsController.cs` (`CompletePayment`), `Data/ApplicationDbContext.cs` e migrations/índices estritamente necessários.
+- **Fora de escopo:** views, JS e demais controllers.
+- **Critérios de aceite:**
+  - [ ] Duas requisições simultâneas de reserva para o mesmo voo/data não conseguem ultrapassar `SeatCapacity` nem `PetCapacity`.
+  - [ ] Em caso de conflito, uma reserva é concluída e a outra recebe a mensagem de indisponibilidade já existente, sem persistir excedente.
+  - [ ] Reservas para datas/voo diferentes não são bloqueadas entre si.
+  - [ ] Projeto compila sem erros.
+
+## TASK-15 - Validar dados do cartão antes de salvar
+- **Status:** `A Fazer`
+- **Prioridade:** Baixa
+- **Branch:** `fix/TASK-15-validacao-cartao` (a criar)
+- **Escopo permitido:** `Controllers/CardsController.cs` e `wwwroot/js/Account/account.js` / `wwwroot/js/Flights/flight-payment.js` / `wwwroot/js/Hotels/hotel-payment.js` apenas para feedback de validação.
+- **Fora de escopo:** gateway de pagamento, models, banco e demais controllers.
+- **Critérios de aceite:**
+  - [ ] Número do cartão validado por algoritmo de Luhn e comprimento entre 13 e 19 dígitos após remover espaços/hífens.
+  - [ ] Validade `MM/AA` ou `MM/AAAA` validada e rejeitada se já expirou.
+  - [ ] Bandeira identificada corretamente (Visa, Mastercard, Amex, Elo) ou retorna erro em vez de assumir Visa por padrão.
+  - [ ] Continua persistindo apenas os 4 últimos dígitos e a bandeira; nenhum dado inválido é gravado.
+  - [ ] Projeto compila sem erros.
+
+## TASK-16 - Criar projeto de testes automatizados
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `feature/TASK-16-testes-automatizados` (a criar)
+- **Escopo permitido:** novo projeto de testes (xUnit) e arquivo `.sln`; não alterar código de produção.
+- **Fora de escopo:** qualquer alteração em controllers, models, views ou banco de produção.
+- **Critérios de aceite:**
+  - [ ] Projeto de testes criado e adicionado à solução, executável com `dotnet test`.
+  - [ ] Testes cobrindo TASK-01 (ticket de terceiro bloqueado), TASK-02 (antiforgery/autorização) e TASK-03 (returnUrl externo) usando banco em memória/SQLite.
+  - [ ] `dotnet test` passa com 0 falhas e 0 erros.
+  - [ ] `dotnet build` da solução continua com 0 erros.
 
 <!--
 Modelo de task - copie e preencha:
