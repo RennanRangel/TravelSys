@@ -195,52 +195,6 @@ public class AdminController : Controller
         return RedirectToAction("GestaoUsuarios");
     }
 
-    public async Task<IActionResult> FixDb()
-    {
-        var results = new List<string>();
-        string[] queries = {
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS Region LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS BookingMode LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS CheckIn LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS CheckOut LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS ReceptionMode LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS ZipCode LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS Country LONGTEXT NULL;",
-            "ALTER TABLE Hotels MODIFY COLUMN Stars INT NULL;"
-        };
-
-        foreach (var query in queries)
-        {
-            try
-            {
-                await _context.Database.ExecuteSqlRawAsync(query);
-                results.Add($"Sucesso: {query}");
-            }
-            catch (Exception ex)
-            {
-                if (ex.Message.Contains("Duplicate column name") || ex.Message.Contains("already exists"))
-                {
-                    results.Add($"Ignorado (já existe): {query}");
-                }
-                else
-                {
-                    try 
-                    {
-                        var standardQuery = query.Replace("IF NOT EXISTS ", "");
-                        await _context.Database.ExecuteSqlRawAsync(standardQuery);
-                        results.Add($"Sucesso (Standard): {standardQuery}");
-                    }
-                    catch (Exception ex2)
-                    {
-                        results.Add($"Erro: {query} - {ex2.Message}");
-                    }
-                }
-            }
-        }
-        
-        return Content("Resultado da atualização:\n" + string.Join("\n", results));
-    }
-
     public async Task<IActionResult> GestaoViagens()
     {
         var flights = await _context.Flights.ToListAsync();
@@ -411,21 +365,6 @@ public class AdminController : Controller
 
     public async Task<IActionResult> GerenciarTarefas()
     {
-        try {
-            await _context.Database.ExecuteSqlRawAsync(@"
-                CREATE TABLE IF NOT EXISTS AdminTasks (
-                    Id INT AUTO_INCREMENT PRIMARY KEY,
-                    Title LONGTEXT NOT NULL,
-                    Description LONGTEXT NULL,
-                    Status LONGTEXT NOT NULL,
-                    Priority LONGTEXT NOT NULL,
-                    AssignedTo LONGTEXT NULL,
-                    CreatedAt DATETIME(6) NOT NULL,
-                    CompletedAt DATETIME(6) NULL
-                );
-            ");
-        } catch { }
-
         var tasks = await _context.AdminTasks.OrderByDescending(t => t.CreatedAt).ToListAsync();
         return View(tasks);
     }
