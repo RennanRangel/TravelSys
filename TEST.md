@@ -174,3 +174,31 @@
 ### Limitações e observações
 - `Views/Hotels/hotel-booking.cshtml` e `Views/Hotels/Listing.cshtml` não renderizam `TempData["Error"]` (comportamento pré-existente). Como a TASK-13 tem views fora de escopo, as rejeições de hotel redirecionam para `Payment` **sem** as datas inválidas, onde o alerta é exibido. Registrado como **TASK-19** no `PLAN.md` (exibir erro também nas telas de reserva/listagem de hotéis).
 - A validação de disponibilidade/calendário do voo (`FlightOperatesOn`) não foi alterada.
+
+## Ciclo TASK-15 - Validar dados do cartão antes de salvar
+- **PR / Task:** `fix/TASK-15-validacao-cartao`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-15-validacao-cartao` (base `developer`); diff restrito a `Controllers/CardsController.cs`.
+- **Ambiente:** app real em `http://127.0.0.1:5094` (`Development`) contra `travel_tester` (recriado e descartado). Usuário de teste criado via signup/login; cartões enviados via POST `/Cards/AddCard` com token antiforgery.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Visa válido `4242 4242 4242 4242`, validade `12/30` | grava só últimos 4 + bandeira | `4242\|Visa\|12/30` | - | Passou |
+| Mastercard `5105105105105100` | grava Mastercard | `5100\|Mastercard\|01/2031` | - | Passou |
+| Mastercard faixa 2221-2720 (`2223...`, Luhn ok) | grava Mastercard | `0007\|Mastercard\|04/30` | - | Passou |
+| Amex `378282246310005` | grava Amex | `0005\|Amex\|02/29` | - | Passou |
+| Elo BIN `457631...` (Luhn ok) | grava Elo (não Visa) | `0009\|Elo\|03/30` | - | Passou |
+| Luhn inválido | rejeita, nada gravado | total permaneceu 5 ao final; nenhum registro do número | - | Passou |
+| Número curto (12 dígitos) | rejeita | não gravado | - | Passou |
+| Número com letras | rejeita | não gravado | - | Passou |
+| Validade expirada `01/20` | rejeita | não gravado | - | Passou |
+| Validade mês `13/30` | rejeita | não gravado | - | Passou |
+| Validade formato `2030-12` | rejeita | não gravado | - | Passou |
+| Bandeira desconhecida (prefixo 9, Luhn ok) | rejeita em vez de assumir Visa | não gravado | - | Passou |
+| Titular vazio | rejeita | não gravado | - | Passou |
+| Total gravado | exatamente os 5 válidos | `COUNT(*)=5` | - | Passou |
+
+### Limitações e observações
+- A lista de BINs Elo é a de prefixos públicos conhecidos; BINs novos não cobertos retornam erro (comportamento seguro).
+- Validação de feedback nos JS (`account.js` etc.) não foi alterada: a rejeição no servidor já exibe `TempData["Error"]` nos fluxos atuais.

@@ -108,3 +108,14 @@
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
 - **Observações:** em hotéis, a rejeição redireciona para `Payment` sem datas porque `hotel-booking.cshtml`/`Listing.cshtml` não exibem `TempData["Error"]`; registrado como TASK-19 para exibir o alerta também nessas telas.
+
+## TASK-15 - Validar dados do cartão antes de salvar
+- **PR / Task:** `fix/TASK-15-validacao-cartao` (aguardando aprovação).
+- **Escopo:** apenas `Controllers/CardsController.cs`.
+- **Critérios de aceite:**
+  - [x] Luhn + 13-19 dígitos após remover espaços/hífens.
+  - [x] Validade `MM/AA`/`MM/AAAA` validada e rejeitada se expirada.
+  - [x] Bandeira Visa/Mastercard/Amex/Elo identificada por BIN; desconhecida retorna erro (sem padrão Visa).
+  - [x] Persiste apenas últimos 4 dígitos e bandeira; nenhum dado inválido gravado.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.

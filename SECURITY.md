@@ -78,3 +78,11 @@
   - A validação usa `DateTime.Today` (horário local do servidor), consistente com o restante do app.
   - Nenhum novo achado de segurança.
 - **Veredito:** `Liberado`.
+
+## TASK-15 - Validar dados do cartão antes de salvar
+- **PR / Task:** `fix/TASK-15-validacao-cartao`.
+- **Arquivos revisados:** `Controllers/CardsController.cs`.
+- **Achados:**
+  - Validação server-side de formato/Luhn/validade/bandeira antes de gravar; número completo nunca persistido (só últimos 4).
+  - Nenhum dado sensível novo trafegado; CVC continua não recebido.
+- **Veredito:** `Liberado`.

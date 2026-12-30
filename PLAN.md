@@ -178,17 +178,18 @@
   - [ ] Projeto compila sem erros.
 
 ## TASK-15 - Validar dados do cartão antes de salvar
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Baixa
-- **Branch:** `fix/TASK-15-validacao-cartao` (a criar)
+- **Branch:** `fix/TASK-15-validacao-cartao` (PR #9 aberto, commit `837a7b7`, não integrada)
 - **Escopo permitido:** `Controllers/CardsController.cs` e `wwwroot/js/Account/account.js` / `wwwroot/js/Flights/flight-payment.js` / `wwwroot/js/Hotels/hotel-payment.js` apenas para feedback de validação.
 - **Fora de escopo:** gateway de pagamento, models, banco e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Número do cartão validado por algoritmo de Luhn e comprimento entre 13 e 19 dígitos após remover espaços/hífens.
-  - [ ] Validade `MM/AA` ou `MM/AAAA` validada e rejeitada se já expirou.
-  - [ ] Bandeira identificada corretamente (Visa, Mastercard, Amex, Elo) ou retorna erro em vez de assumir Visa por padrão.
-  - [ ] Continua persistindo apenas os 4 últimos dígitos e a bandeira; nenhum dado inválido é gravado.
-  - [ ] Projeto compila sem erros.
+  - [x] Número do cartão validado por algoritmo de Luhn e comprimento entre 13 e 19 dígitos após remover espaços/hífens.
+  - [x] Validade `MM/AA` ou `MM/AAAA` validada e rejeitada se já expirou.
+  - [x] Bandeira identificada corretamente (Visa, Mastercard, Amex, Elo) ou retorna erro em vez de assumir Visa por padrão.
+  - [x] Continua persistindo apenas os 4 últimos dígitos e a bandeira; nenhum dado inválido é gravado.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0/0; app real + `travel_tester`. Válidos: Visa, Mastercard 51-55, Mastercard 2221-2720, Amex, Elo. Rejeitados sem gravar: Luhn inválido, curto, letras, validade expirada/mês inválido/formato errado, bandeira desconhecida, titular vazio. Total gravado: exatamente 5 válidos. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-16 - Criar projeto de testes automatizados
 - **Status:** `A Fazer`
