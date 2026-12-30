@@ -169,6 +169,18 @@ public static class DbInitializer
             foreach (var col in userCols) await EnsureColumn(conn, "AspNetUsers", col.Name, col.Type);
             await EnsureColumn(conn, "AspNetUsers", "CreatedAt", "DATETIME(6) DEFAULT CURRENT_TIMESTAMP(6)");
 
+            await ExecuteManual(conn, @"
+                CREATE TABLE IF NOT EXISTS AdminTasks (
+                    Id INT AUTO_INCREMENT PRIMARY KEY,
+                    Title LONGTEXT NOT NULL,
+                    Description LONGTEXT NULL,
+                    Status LONGTEXT NOT NULL,
+                    Priority LONGTEXT NOT NULL,
+                    AssignedTo LONGTEXT NULL,
+                    CreatedAt DATETIME(6) NOT NULL,
+                    CompletedAt DATETIME(6) NULL
+                );");
+
             var taskCols = new (string Name, string Type)[] { 
                 ("Title", "LONGTEXT NOT NULL"), ("Description", "LONGTEXT NULL"), 
                 ("Status", "LONGTEXT NOT NULL"), ("Priority", "LONGTEXT NOT NULL"), 
