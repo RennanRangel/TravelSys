@@ -27,7 +27,7 @@ public class CardsController : Controller
         if (!saveCard)
         {
             TempData["Error"] = "Card not saved: 'Securely save' checkbox was not checked.";
-            return Redirect(returnUrl);
+            return RedirectToLocal(returnUrl);
         }
 
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -42,7 +42,7 @@ public class CardsController : Controller
         if (cleanNumber.Length < 4)
         {
             TempData["Error"] = "Invalid card number.";
-            return Redirect(returnUrl);
+            return RedirectToLocal(returnUrl);
         }
 
         // Salvar APENAS os últimos 4 dígitos — nunca o número completo
@@ -64,12 +64,12 @@ public class CardsController : Controller
             await _context.SaveChangesAsync();
             TempData["Success"] = "Card saved successfully!";
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-             TempData["Error"] = $"Error saving card: {ex.Message}";
+            TempData["Error"] = "Error saving card. Please try again.";
         }
 
-        return Redirect(returnUrl);
+        return RedirectToLocal(returnUrl);
     }
 
     [HttpPost]
@@ -85,7 +85,15 @@ public class CardsController : Controller
             await _context.SaveChangesAsync();
         }
 
-        return Redirect(returnUrl);
+        return RedirectToLocal(returnUrl);
+    }
+
+    private IActionResult RedirectToLocal(string? returnUrl)
+    {
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return Redirect(returnUrl);
+
+        return RedirectToAction("Index", "Account", new { tab = "payments" });
     }
 
     private string GetCardType(string number)
