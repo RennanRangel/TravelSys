@@ -59,6 +59,22 @@
 ### Observações
 - Sem impacto de UX, responsividade ou acessibilidade.
 
+## TASK-07 - Remover credenciais padrão do seed de administradores
+- **PR / Task:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6, aberto, não integrado)
+- **Escopo:** `Dentro do Escopo`
+- **Veredito:** `Aprovado`
+
+### Conferência diff × PLAN.md × TEST.md
+- Arquivos alterados: `Data/DbInitializer.cs` e `README.md` — exatamente o escopo permitido (`Program.cs` não foi necessário).
+- `Data/DbInitializer.cs`: removidos os fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678`; o admin inicial só é criado quando `Authentication:AdminEmail` e `Authentication:AdminPassword` estão preenchidos; o segundo admin é opcional e só é criado com `Admin2Email` + `Admin2Password` juntos; sem configuração o app inicia sem criar admin e registra aviso no log. Também foram removidos os `UPDATE`/`INSERT` manuais que referenciavam `admin@gmail.com` no reparo de schema.
+- `README.md`: nova seção "4. Configure o administrador inicial (opcional)" com `dotnet user-secrets` e variáveis de ambiente; "Credenciais de Acesso" atualizada; removida a promessa de admin criado automaticamente. Nenhum segredo real no texto.
+- TEST.md registra os cenários A (sem config), B (admin configurado + admin2 parcial), C (reinício sem config) e D (dois admins), todos aprovados, além de build 0 erros/0 avisos.
+- Sem alterações em controllers, views, models, migrations ou banco; nenhuma mudança de layout, CSS ou JavaScript — sem impacto de UX, responsividade ou acessibilidade.
+
+### Observações (fora do escopo, registradas no PLAN.md)
+- `Controllers/AdminController.cs` (`AtualizarAdmin`, `ExcluirUsuario`), `Views/Admin/GestaoUsuarios.cshtml` e `wwwroot/js/Account/auth.js` ainda tratam `admin@gmail.com` como "Admin Master". Com a TASK-07, o admin configurado não é reconhecido como master: os botões de editar/excluir administradores não aparecem e as ações retornam "Apenas o Admin Master...". Registrado como **TASK-17**.
+- Contas `admin@gmail.com`/`admin2@gmail.com` já criadas em bancos existentes não são removidas pelo seed novo e continuam com a senha conhecida. Registrado como **TASK-18** (operacional, depende de aprovação e acesso ao banco real).
+
 ## TASK-04 - Fluxo de redefinição de senha inseguro
 - **PR / Task:** não há PR nem código implementado (backlog).
 - **Escopo:** não aplicável.
@@ -66,5 +82,6 @@
 
 ## Parecer geral de QA
 - **Escopo:** todas as branches de código estão `Dentro do Escopo`.
-- **Veredito:** `Aprovado` para TASK-01, TASK-02, TASK-03 e TASK-05.
+- **Veredito:** `Aprovado` para TASK-01, TASK-02, TASK-03, TASK-05 e TASK-07.
 - Nenhuma alteração fora do escopo foi encontrada nos diffs revisados contra `developer`.
+- TASK-07 está com PR #6 aberto e aguarda aprovação do usuário para integração; TASK-04 e TASK-06 seguem em backlog; TASK-17 e TASK-18 foram abertas a partir de achados da TASK-07.

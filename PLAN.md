@@ -73,17 +73,19 @@
 - **Origem:** achado da auditoria de segurança registrada em `SECURITY.md` (MySqlConnector 2.4.0, SQLitePCLRaw.lib.e_sqlite3 2.1.6, System.Net.Http 4.3.0, System.Security.Cryptography.Xml 4.5.0, System.Text.RegularExpressions 4.3.0).
 
 ## TASK-07 - Remover credenciais padrão do seed de administradores
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Crítica
-- **Branch:** `fix/TASK-07-seed-sem-credenciais-padrao` (a criar)
+- **Branch:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6 aberto, não integrada)
 - **Escopo permitido:** `Data/DbInitializer.cs`, `Program.cs` (validação de configuração) e `README.md` (instruções de configuração).
 - **Fora de escopo:** controllers, views, models, migrations e banco de dados.
 - **Critérios de aceite:**
-  - [ ] Remover os fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678` do seed.
-  - [ ] Administradores só são criados quando e-mail e senha vierem de configuração segura (user-secrets ou variáveis de ambiente), nunca do repositório.
-  - [ ] Sem configuração, o app inicia sem criar admin e registra um aviso claro no log.
-  - [ ] `README.md` explica como configurar as credenciais com segurança.
-  - [ ] Projeto compila sem erros.
+  - [x] Remover os fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678` do seed.
+  - [x] Administradores só são criados quando e-mail e senha vierem de configuração segura (user-secrets ou variáveis de ambiente), nunca do repositório.
+  - [x] Sem configuração, o app inicia sem criar admin e registra um aviso claro no log.
+  - [x] `README.md` explica como configurar as credenciais com segurança.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0 erros/0 avisos; app real em `http://127.0.0.1:5089` + MySQL de teste `travel_tester` (descartado). Cenários aprovados: banco novo sem configuração (0 admins + aviso no log), credenciais antigas rejeitadas, admin configurado criado e logando (`/Admin` e `/Admin/GestaoUsuarios` 200), `Admin2` incompleto ignorado, reinício sem config mantendo o admin existente, dois admins completos. Detalhes em `TEST.md`; QA e segurança aprovados em `QA.md` e `SECURITY.md`.
+- **Achados relacionados (fora do escopo):** `TASK-17` (hardcode de `admin@gmail.com` como Admin Master) e `TASK-18` (contas padrão já existentes em bancos antigos).
 
 ## TASK-08 - Exigir antiforgery em todas as ações POST do AdminController e enviar o token nos JS de admin
 - **Status:** `A Fazer`
@@ -196,6 +198,33 @@
   - [ ] Testes cobrindo TASK-01 (ticket de terceiro bloqueado), TASK-02 (antiforgery/autorização) e TASK-03 (returnUrl externo) usando banco em memória/SQLite.
   - [ ] `dotnet test` passa com 0 falhas e 0 erros.
   - [ ] `dotnet build` da solução continua com 0 erros.
+
+## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
+- **Status:** `A Fazer` (depende da aprovação da TASK-07)
+- **Prioridade:** Alta
+- **Branch:** `fix/TASK-17-admin-master-configuravel` (a criar)
+- **Escopo permitido:** `Controllers/AdminController.cs` (checagens de Admin Master em `AtualizarAdmin` e `ExcluirUsuario`), `Views/Admin/GestaoUsuarios.cshtml` (marcação/visibilidade do Admin Master) e `wwwroot/js/Account/auth.js` (função `isAdmin`, se o arquivo continuar no projeto).
+- **Fora de escopo:** regras de negócio, demais controllers, models, banco e migrations.
+- **Critérios de aceite:**
+  - [ ] O e-mail do Admin Master deixa de ser fixo no código; passa a vir da configuração `Authentication:AdminEmail` (mesma chave do seed) ou de claim/permissão equivalente, com um único ponto de definição.
+  - [ ] O admin configurado em `Authentication:AdminEmail` consegue editar e excluir os demais administradores em `/Admin/GestaoUsuarios` e vê os botões correspondentes.
+  - [ ] A conta mestre continua protegida contra autoexclusão.
+  - [ ] `wwwroot/js/Account/auth.js` deixa de comparar o e-mail com `admin@gmail.com` ou é removido se não for usado por nenhuma view.
+  - [ ] Projeto compila sem erros.
+- **Origem:** achado da revisão da TASK-07. Com a remoção do admin padrão, nenhum admin configurado atende mais `admin@gmail.com`: `AtualizarAdmin`/`ExcluirUsuario` retornam "Apenas o Admin Master..." e a view `GestaoUsuarios` esconde os botões de editar/excluir. O `auth.js` não é carregado por nenhuma view atual (código legado).
+
+## TASK-18 - Remover ou rotacionar contas de administrador padrão em bancos já existentes
+- **Status:** `A Fazer` (tarefa operacional — exige aprovação do usuário e acesso ao banco real; não executar sem autorização)
+- **Prioridade:** Crítica
+- **Branch:** nenhuma (não altera código; roteiro operacional documentado aqui e em `SECURITY.md`)
+- **Escopo permitido:** verificação e, se aprovado, troca de senha ou remoção manual das contas `admin@gmail.com` e `admin2@gmail.com` em `AspNetUsers` (e vínculos em `AspNetUserRoles`/`Administrators`) após backup do banco.
+- **Fora de escopo:** alterações de código, schema, migrations ou qualquer dado de clientes.
+- **Critérios de aceite:**
+  - [ ] Confirmar por consulta se existem contas `admin@gmail.com` e `admin2@gmail.com` em `AspNetUsers`.
+  - [ ] Se existirem, trocar a senha por senha forte ou remover as contas e seus vínculos, conforme decisão do responsável.
+  - [ ] Verificar que o novo admin configurado (`Authentication:AdminEmail`) acessa `/Admin` normalmente.
+  - [ ] Registrar data e o que foi feito.
+- **Origem:** achado da auditoria de segurança da TASK-07. A TASK-07 impede a criação de novas contas com credenciais padrão, mas não apaga contas já criadas por versões anteriores (senha conhecida `12345678`).
 
 <!--
 Modelo de task - copie e preencha:

@@ -20,6 +20,7 @@
 | TASK-03 | `fix/TASK-03-redirecionamento-cartao` | **Aprovado** |
 | TASK-04 | — (backlog, sem código) | Não aplicável |
 | TASK-05 | `fix/TASK-05-aviso-nulidade-perfil` | **Aprovado** |
+| TASK-07 | `fix/TASK-07-seed-sem-credenciais-padrao` | **Aprovado** (ver seção "Ciclo TASK-07" ao final) |
 
 ---
 
@@ -89,3 +90,34 @@
 | Listagem de voos autenticada | 200 | 200 | - | Passou |
 | Login do admin semeado | 302 `/Admin` | 302 `/Admin` | - | Passou |
 | TASK-04 (redefinição de senha) | — | sem código para testar; segue no backlog | - | Não aplicável |
+
+---
+
+## Ciclo TASK-07 - Remover credenciais padrão do seed de administradores
+
+- **Data:** 2026-12-30
+- **PR / Task:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6)
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-07-seed-sem-credenciais-padrao` (commit `7bd02dd`, base `developer` em `2bea72f`); diff restrito a `Data/DbInitializer.cs` e `README.md`.
+- **Ambiente:** app ASP.NET Core executado de verdade em `http://127.0.0.1:5089` (`dotnet run --no-build --urls ...`) contra o MySQL 8 dedicado de testes `travel_tester`, recriado com `EnsureDeleted/EnsureCreated` nos cenários A e D e descartado ao final. O banco `travel` não foi tocado.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` com `0 erro(s), 0 aviso(s)`.
+- **Configuração usada nos testes:** credenciais apenas por variáveis de ambiente (`Authentication__AdminEmail`, `Authentication__AdminPassword`, `Authentication__Admin2Email`, `Authentication__Admin2Password`), com valores fictícios de teste.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| A. Banco novo, sem nenhuma configuração `Authentication:Admin*` | app sobe, registra aviso, não cria usuário/admin | home 200, login 200; log `>>> DB SEED: Administrador inicial não criado. Configure Authentication:AdminEmail e Authentication:AdminPassword via user-secrets ou variáveis de ambiente.`; usuários 0; admins 0 | - | Passou |
+| A. Login com credenciais antigas `admin@gmail.com`/`12345678` e `admin@gmail.com`/`admin123` | não autenticar | 200 (permanece no login) nos dois | - | Passou |
+| B. `AdminEmail` + `AdminPassword` configurados (banco sem usuários) | 1 admin criado com papel `Admin` | log `Admin user created: admin.teste@example.com`; 1 usuário; 1 vínculo com papel `Admin` | - | Passou |
+| B. Login do admin configurado | 302 para `/Admin` | 302 `Location: /Admin`; `GET /Admin` 200; `GET /Admin/GestaoUsuarios` 200 | - | Passou |
+| B. Login com `admin@gmail.com`/`12345678` e com senha errada | não autenticar | 200 (sem redirect) nos dois | - | Passou |
+| B. `Admin2Email` informado sem `Admin2Password` | segundo admin ignorado com aviso | log `>>> DB SEED: Segundo administrador ignorado. Informe Authentication:Admin2Email e Authentication:Admin2Password juntos.`; total permanece 1 usuário | - | Passou |
+| C. Reinício sem configuração, banco já contendo 1 admin | não cria admin novo nem duplica; mantém o existente | log de aviso; 1 usuário; 1 papel `Admin`; login do admin configurado 302 `/Admin` | - | Passou |
+| D. Banco novo com `AdminEmail`/`AdminPassword` e `Admin2Email`/`Admin2Password` completos | 2 admins criados e ambos logam | logs `Admin user created: admin1.teste@example.com` e `Admin2 user created: admin2.teste@example.com`; 2 usuários; 2 papéis `Admin`; ambos login 302 `/Admin` | - | Passou |
+| Código: fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678` | removidos do seed | conferido no diff: `Data/DbInitializer.cs` não contém esses valores; também removidos os `UPDATE`/`INSERT` manuais que referenciavam `admin@gmail.com` | - | Passou |
+| README: instruções de configuração segura | documenta `user-secrets`/variáveis de ambiente e ausência de admin padrão | seção "4. Configure o administrador inicial (opcional)" e "Credenciais de Acesso" atualizadas; apenas placeholders, sem segredos reais | - | Passou |
+
+### Limitações e observações
+- A validação do README foi por revisão de texto; o comando `dotnet user-secrets init` não foi executado nesta rodada (não altera o repositório).
+- Fora do escopo (registrado no `PLAN.md`): com o admin configurado, as ações de Admin Master em `AdminController` (`AtualizarAdmin`, `ExcluirUsuario`) e a view `GestaoUsuarios` continuam presas ao e-mail fixo `admin@gmail.com` — **TASK-17**. A conta `admin@gmail.com` deixou de ser criada pelo seed, então esses botões não aparecem e as ações retornam "Apenas o Admin Master...".
+- Fora do escopo: o seed novo não remove contas `admin@gmail.com`/`admin2@gmail.com` já existentes em bancos antigos — **TASK-18** (operacional, exige aprovação).
+- `wwwroot/js/Account/auth.js` não é carregado por nenhuma view atual; a função `isAdmin()` também compara com `admin@gmail.com` (TASK-17).

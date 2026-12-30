@@ -1,7 +1,7 @@
 # SECURITY.md - Auditoria de Segurança
 
 ## Escopo da auditoria
-- Diffs das branches `fix/TASK-01-ticket-voo-autorizacao`, `fix/TASK-02-protecao-escrita-csrf`, `fix/TASK-03-redirecionamento-cartao` e `fix/TASK-05-aviso-nulidade-perfil` contra `developer`.
+- Diffs das branches `fix/TASK-01-ticket-voo-autorizacao`, `fix/TASK-02-protecao-escrita-csrf`, `fix/TASK-03-redirecionamento-cartao`, `fix/TASK-05-aviso-nulidade-perfil` e `fix/TASK-07-seed-sem-credenciais-padrao` contra `developer`.
 - Dependências do projeto (`Projeto-Hotel-Aviao.csproj`; o projeto não possui `package.json`/npm). Verificação com `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive`.
 - Segredos expostos nos diffs.
 
@@ -27,10 +27,20 @@
 - **Status:** `Liberado`
 - **Achados:** nenhum. Checagem de nulo evita `NullReferenceException` (e possível exposição de stack trace em ambiente de desenvolvimento) após recarga do usuário.
 
+### TASK-07 - Remoção de credenciais padrão do seed
+- **PR / Task:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6)
+- **Status:** `Liberado`
+- **Achados:** nenhum bloqueio introduzido pelo diff. Os fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678` foram removidos de `Data/DbInitializer.cs`; sem configuração não há criação de administrador; o segundo admin exige e-mail e senha juntos; as credenciais vêm de provedores de configuração (user-secrets em Development ou variáveis de ambiente), não versionados. Os logs exibem apenas o e-mail do admin criado, nunca a senha. O `README.md` contém apenas placeholders, sem segredos reais. A remoção dos `UPDATE`/`INSERT` manuais que referenciavam `admin@gmail.com` no reparo de schema também elimina a recriação automática dessa conta.
+- **Riscos residuais (fora do diff):**
+  - Bancos já existentes podem conter as contas `admin@gmail.com` e/ou `admin2@gmail.com` criadas por versões anteriores com a senha conhecida `12345678`; a TASK-07 não as remove nem troca a senha. Registrado como **TASK-18** (crítica, operacional, exige aprovação e backup antes de executar).
+  - `AdminController` (`AtualizarAdmin`, `ExcluirUsuario`), `GestaoUsuarios.cshtml` e `auth.js` mantêm `admin@gmail.com` fixo como Admin Master. É falha funcional (não é escalada de privilégio: não concede acesso a quem não é admin), registrada como **TASK-17**.
+
 ## Achados gerais (pré-existentes, fora dos diffs)
 
 | Severidade | Arquivo/Trecho | Risco | Correção recomendada |
 |---|---|---|---|
+| Crítica | Bancos já existentes (`AspNetUsers`) | Contas `admin@gmail.com` e/ou `admin2@gmail.com` criadas por versões anteriores com senha conhecida `12345678` continuam válidas após a TASK-07 | **TASK-18**: verificar e trocar senha ou remover as contas, conforme aprovação do usuário |
+| Média | `Controllers/AdminController.cs`, `Views/Admin/GestaoUsuarios.cshtml`, `wwwroot/js/Account/auth.js` | Admin Master fixo em `admin@gmail.com`; admin configurado não gerencia outros administradores | **TASK-17**: usar `Authentication:AdminEmail` ou claim/permissão equivalente |
 | Crítica | `Controllers/AccountController.cs` (`ForgotPassword`/`SetPassword`) | Qualquer pessoa define nova senha de uma conta informando apenas o e-mail; também revela se o e-mail existe | Já registrado como **TASK-04** no `PLAN.md` (backlog). Implementar token válido enviado por e-mail e resposta neutra no `ForgotPassword`; não executar sem aprovação |
 | Alta | Dependência transitiva `SQLitePCLRaw.lib.e_sqlite3` 2.1.6 | Advisory GHSA-2m69-gcr7-jv3q (High) | Remover o pacote `Microsoft.EntityFrameworkCore.Sqlite` se não usado ou atualizar dependências; abrir task dedicada (**TASK-06**) |
 | Alta | Dependências transitivas `System.Net.Http` 4.3.0 e `System.Text.RegularExpressions` 4.3.0 | Advisory GHSA-7jgj-8wvc-jh57 e GHSA-cmhx-cq75-c4mj (High) | Atualizar `Microsoft.AspNetCore.Authentication.Cookies` 2.2.0 (ou removê-lo se não usado) e revisar transitivas; **TASK-06** |
@@ -40,7 +50,7 @@
 | Baixa | `Controllers/FlightsController.cs` / `HotelsController.cs` (GET `Create`) | Formulários de criação acessíveis a anônimos; POST já protegido por papel Admin | Exigir `[Authorize(Roles = "Admin")]` também nos GETs, se desejado |
 
 ## Dependências
-- Nenhum pacote foi adicionado ou alterado pelos diffs; as vulnerabilidades acima já existem na `developer`.
+- Nenhum pacote foi adicionado ou alterado pelos diffs (TASK-01, 02, 03, 05 e 07); as vulnerabilidades acima já existem na `developer`.
 - Não há `package.json` (projeto .NET), portanto não há auditoria npm aplicável.
 
 ## Segredos
@@ -48,5 +58,6 @@
 - Os testes usaram banco MySQL temporário `travel_tester`, descartado ao final, sem tocar no banco de produção/desenvolvimento do projeto.
 
 ## Parecer geral
-- **Status:** `Liberado` para TASK-01, TASK-02, TASK-03 e TASK-05 — nenhum bloqueio introduzido ou não resolvido nos diffs.
-- **Ressalvas registradas:** TASK-04 (crítica, backlog) e TASK-06 (atualização de dependências vulneráveis, backlog) devem ser priorizadas após a decisão do usuário.
+- **Status:** `Liberado` para TASK-01, TASK-02, TASK-03, TASK-05 e TASK-07 — nenhum bloqueio introduzido ou não resolvido nos diffs.
+- **Ressalvas registradas:** TASK-04 (crítica, backlog), TASK-06 (atualização de dependências vulneráveis, backlog), TASK-17 (Admin Master fixo, alta, funcional) e TASK-18 (contas padrão já existentes em bancos reais, crítica, operacional) devem ser priorizadas após a decisão do usuário.
+- A TASK-07 está com PR #6 aberto e aguarda aprovação do usuário para integração.
