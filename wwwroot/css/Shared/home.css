@@ -30,6 +30,13 @@
   min-height: auto;
 }
 
+.home-page .btn,
+.footer-action-bar .btn {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
 .bg-blobs {
   position: absolute;
   top: 0;
