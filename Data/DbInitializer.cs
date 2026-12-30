@@ -43,66 +43,88 @@ public static class DbInitializer
             }
         }
 
-        
-        var adminEmail = configuration["Authentication:AdminEmail"] ?? "admin@gmail.com";
-        var adminPassword = configuration["Authentication:AdminPassword"] ?? "12345678";
+        // Nunca usar credenciais padrão: o admin inicial só é criado se email e senha
+        // forem fornecidos por configuração segura (user-secrets ou variáveis de ambiente).
+        var adminEmail = configuration["Authentication:AdminEmail"];
+        var adminPassword = configuration["Authentication:AdminPassword"];
 
-        var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
-        if (existingAdmin == null)
+        if (string.IsNullOrWhiteSpace(adminEmail) || string.IsNullOrWhiteSpace(adminPassword))
         {
-            var adminUser = new Administrator
+            Console.WriteLine(">>> DB SEED: Administrador inicial não criado. Configure Authentication:AdminEmail e Authentication:AdminPassword via user-secrets ou variáveis de ambiente.");
+        }
+        else
+        {
+            var existingAdmin = await userManager.FindByEmailAsync(adminEmail);
+            if (existingAdmin == null)
             {
-                UserName = adminEmail,
-                Email = adminEmail,
-                FirstName = "Admin",
-                LastName = "User",
-                PhoneNumber = "1234567890",
-                CreatedAt = DateTime.UtcNow,
-                EmailConfirmed = true,
-                IsBCryptPassword = false,
-                Role = UserRole.ADMIN
-            };
+                var adminUser = new Administrator
+                {
+                    UserName = adminEmail,
+                    Email = adminEmail,
+                    FirstName = "Admin",
+                    LastName = "User",
+                    PhoneNumber = "1234567890",
+                    CreatedAt = DateTime.UtcNow,
+                    EmailConfirmed = true,
+                    IsBCryptPassword = false,
+                    Role = UserRole.ADMIN
+                };
 
-            var result = await userManager.CreateAsync(adminUser, adminPassword);
-            if (result.Succeeded)
-            {
-                await userManager.AddToRoleAsync(adminUser, "Admin");
-                Console.WriteLine($"Admin user created: {adminEmail}");
-            }
-            else
-            {
-                Console.WriteLine($"Failed to create admin user: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+                var result = await userManager.CreateAsync(adminUser, adminPassword);
+                if (result.Succeeded)
+                {
+                    await userManager.AddToRoleAsync(adminUser, "Admin");
+                    Console.WriteLine($"Admin user created: {adminEmail}");
+                }
+                else
+                {
+                    Console.WriteLine($"Failed to create admin user: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+                }
             }
         }
 
-        
-        var admin2Email = configuration["Authentication:Admin2Email"] ?? "admin2@gmail.com";
-        var admin2Password = configuration["Authentication:Admin2Password"] ?? "12345678";
-        
-        var existingAdmin2 = await userManager.FindByEmailAsync(admin2Email);
-        if (existingAdmin2 == null)
-        {
-            var adminUser2 = new Administrator
-            {
-                UserName = admin2Email,
-                Email = admin2Email,
-                FirstName = "Admin2",
-                LastName = "User",
-                PhoneNumber = "1234567891",
-                CreatedAt = DateTime.UtcNow,
-                EmailConfirmed = true,
-                IsBCryptPassword = false,
-                Role = UserRole.ADMIN
-            };
+        // Segundo administrador é opcional: só é criado se email e senha forem informados juntos.
+        var admin2Email = configuration["Authentication:Admin2Email"];
+        var admin2Password = configuration["Authentication:Admin2Password"];
 
-            var result = await userManager.CreateAsync(adminUser2, admin2Password);
-            if (result.Succeeded)
+        if (string.IsNullOrWhiteSpace(admin2Email) && string.IsNullOrWhiteSpace(admin2Password))
+        {
+            // Sem configuração: nada a fazer.
+        }
+        else if (string.IsNullOrWhiteSpace(admin2Email) || string.IsNullOrWhiteSpace(admin2Password))
+        {
+            Console.WriteLine(">>> DB SEED: Segundo administrador ignorado. Informe Authentication:Admin2Email e Authentication:Admin2Password juntos.");
+        }
+        else
+        {
+            var existingAdmin2 = await userManager.FindByEmailAsync(admin2Email);
+            if (existingAdmin2 == null)
             {
-                await userManager.AddToRoleAsync(adminUser2, "Admin");
-                Console.WriteLine($"Admin2 user created: {admin2Email}");
+                var adminUser2 = new Administrator
+                {
+                    UserName = admin2Email,
+                    Email = admin2Email,
+                    FirstName = "Admin2",
+                    LastName = "User",
+                    PhoneNumber = "1234567891",
+                    CreatedAt = DateTime.UtcNow,
+                    EmailConfirmed = true,
+                    IsBCryptPassword = false,
+                    Role = UserRole.ADMIN
+                };
+
+                var result = await userManager.CreateAsync(adminUser2, admin2Password);
+                if (result.Succeeded)
+                {
+                    await userManager.AddToRoleAsync(adminUser2, "Admin");
+                    Console.WriteLine($"Admin2 user created: {admin2Email}");
+                }
+                else
+                {
+                    Console.WriteLine($"Failed to create admin2 user: {string.Join(", ", result.Errors.Select(e => e.Description))}");
+                }
             }
         }
-
     }
 
     private static async Task EnsureSchemaRepair(ApplicationDbContext context)
@@ -196,15 +218,6 @@ public static class DbInitializer
             await ExecuteManual(conn, @"
                 INSERT IGNORE INTO Administrators (Id)
                 SELECT Id FROM AspNetUsers WHERE Role = 1 OR Role = 2");
-
-            await ExecuteManual(conn, @"
-                UPDATE AspNetUsers 
-                SET Role = 1 
-                WHERE Email = 'admin@gmail.com'");
-                
-            await ExecuteManual(conn, @"
-                INSERT IGNORE INTO Administrators (Id)
-                SELECT Id FROM AspNetUsers WHERE Email = 'admin@gmail.com'");
 
         }
         catch (Exception ex)

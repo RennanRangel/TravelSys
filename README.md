@@ -92,7 +92,30 @@ Edite o arquivo `appsettings.json` com suas credenciais do MySQL:
 }
 ```
 
-### 4. Execute a aplicação
+### 4. Configure o administrador inicial (opcional)
+
+O projeto **não possui credenciais padrão**. O administrador inicial só é criado no startup se as duas chaves abaixo existirem na configuração, com valores definidos por você (nunca versionados):
+
+```bash
+dotnet user-secrets init
+dotnet user-secrets set "Authentication:AdminEmail" "seu-email@exemplo.com"
+dotnet user-secrets set "Authentication:AdminPassword" "uma-senha-forte"
+```
+
+Também é possível usar variáveis de ambiente:
+
+```bash
+Authentication__AdminEmail=seu-email@exemplo.com
+Authentication__AdminPassword=uma-senha-forte
+```
+
+Sem essa configuração o app inicia normalmente, apenas registra um aviso no log e não cria nenhum administrador.
+
+Opcionalmente, um segundo administrador pode ser criado informando `Authentication:Admin2Email` e `Authentication:Admin2Password` (os dois juntos).
+
+> Importante: escolha uma senha forte e não versione `appsettings.json` com essas credenciais.
+
+### 5. Execute a aplicação
 ```bash
 dotnet run
 ```
@@ -101,9 +124,8 @@ A aplicação estará disponível em: `https://localhost:5001` ou `http://localh
 
 ##  Credenciais de Acesso
 
-### Administrador (criado automaticamente)
-- **Email:** `admin@gmail.com`
-- **Senha:** `admin123`
+### Administrador
+Não há mais e-mail/senha fixos no repositório. O administrador inicial é o que você configurar em `Authentication:AdminEmail` e `Authentication:AdminPassword` (veja o passo 4). Se nenhum administrador for configurado, nenhuma conta de admin é criada automaticamente.
 
 O administrador tem acesso ao painel de gestão onde pode:
 - Adicionar, editar e excluir voos
@@ -166,7 +188,6 @@ O arquivo `Database/create_tables.sql` contém:
 - Criação do banco de dados `Travel`
 - Tabelas: `Users`, `Flights`, `Hotels`, `Bookings`, `HotelBookings`
 - Índices e Foreign Keys
-- Usuário administrador inicial
 
 ##  Comandos Úteis
 
