@@ -297,6 +297,7 @@ if (result.Succeeded)
 
     [Authorize]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateProfile([FromBody] ProfileUpdateModel model)
     {
         var user = await _userManager.GetUserAsync(User);
@@ -345,6 +346,7 @@ if (result.Succeeded)
     }
     [Authorize]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteFlightBooking(int id)
     {
         var user = await _userManager.GetUserAsync(User);
@@ -364,6 +366,7 @@ if (result.Succeeded)
 
     [Authorize]
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteStayBooking(int id)
     {
         var user = await _userManager.GetUserAsync(User);
