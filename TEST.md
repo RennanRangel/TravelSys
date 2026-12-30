@@ -202,3 +202,27 @@
 ### Limitações e observações
 - A lista de BINs Elo é a de prefixos públicos conhecidos; BINs novos não cobertos retornam erro (comportamento seguro).
 - Validação de feedback nos JS (`account.js` etc.) não foi alterada: a rejeição no servidor já exibe `TempData["Error"]` nos fluxos atuais.
+
+## Ciclo TASK-11 - Endurecer autenticação: lockout e política de senha
+- **PR / Task:** `fix/TASK-11-lockout-politica-senha`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-11-lockout-politica-senha` (base `developer`); diff em `Program.cs` e `Controllers/AccountController.cs` (somente `Login`).
+- **Ambiente:** app real `http://127.0.0.1:5095` (`Development`) + `travel_tester` (recriado/descartado). Fim do lockout simulado no banco de testes (`LockoutEnd` no passado) para não esperar 5 minutos.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Signup senha curta `abc123` | rejeitar (mín. 8) | 200 com erro "at least 8 characters"; usuário não criado | - | Passou |
+| Signup sem número `abcdefgh` | rejeitar | 200 com erro "at least one digit" | - | Passou |
+| Signup sem letra `12345678` | rejeitar | 200 com erro "at least one lowercase" | - | Passou |
+| Signup senha válida `Senha@123` | criar e logar | 302 `/`; somente 1 usuário `@example.com` criado | - | Passou |
+| Falhas de login 1-4 | contador incrementa, sem lockout | `AccessFailedCount` 1..4, `LockoutEnd` null | - | Passou |
+| 5ª falha | bloqueia 5 min | contador zera e `LockoutEnd` = +5 min | - | Passou |
+| 6ª tentativa com senha correta durante lockout | bloqueia, mensagem genérica | 200 com mensagem "temporarily locked..." | - | Passou |
+| Após expirar lockout (simulado) | login válido volta | 302 `/` | - | Passou |
+| 4 falhas + login válido (2º usuário) | zera contador | `count=4` -> login 302 -> `count=0` | - | Passou |
+| Login com e-mail inexistente | mesma mensagem genérica, sem revelar existência | 200 com a mesma mensagem de bloqueio/falha | - | Passou |
+
+### Limitações e observações
+- O tempo real de 5 minutos foi simulado movendo `LockoutEnd` no banco de testes; o valor configurado (5 min) foi conferido pelo `LockoutEnd` gravado.
+- A política exige letra minúscula (Identity não tem "qualquer letra"): senhas só com maiúsculas + números são rejeitadas — comportamento mais estrito que o mínimo do critério.

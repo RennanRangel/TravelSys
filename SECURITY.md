@@ -86,3 +86,12 @@
   - Validação server-side de formato/Luhn/validade/bandeira antes de gravar; número completo nunca persistido (só últimos 4).
   - Nenhum dado sensível novo trafegado; CVC continua não recebido.
 - **Veredito:** `Liberado`.
+
+## TASK-11 - Endurecer autenticação: lockout e política de senha
+- **PR / Task:** `fix/TASK-11-lockout-politica-senha`.
+- **Arquivos revisados:** `Program.cs`, `Controllers/AccountController.cs` (`Login`).
+- **Achados:**
+  - Força bruta online mitigada: 5 falhas -> lockout de 5 minutos, também no caminho BCrypt legado; contador zerado em sucesso.
+  - Mensagem única para falhas, lockout e e-mail inexistente (sem enumeração de contas).
+  - Senhas fracas antigas continuam válidas para login (política vale para criação/troca), conforme comportamento padrão do Identity.
+- **Veredito:** `Liberado`.

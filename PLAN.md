@@ -125,17 +125,18 @@
   - [ ] Projeto compila sem erros.
 
 ## TASK-11 - Endurecer autenticação: lockout e política de senha
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-11-lockout-politica-senha` (a criar)
+- **Branch:** `fix/TASK-11-lockout-politica-senha` (PR #10 aberto, commit `f387aef`, não integrada)
 - **Escopo permitido:** `Program.cs` (opções de Identity), `Controllers/AccountController.cs` (ação `Login`) e views de login/erro necessárias para exibir a mensagem de bloqueio.
 - **Fora de escopo:** cadastro, recuperação de senha (TASK-04), demais controllers e banco.
 - **Critérios de aceite:**
-  - [ ] Login passa a contabilizar tentativas falhas e bloqueia temporariamente a conta após 5 tentativas seguidas (ex.: 5 minutos), desbloqueando após o período.
-  - [ ] Login válido continua funcionando e zera o contador de falhas.
-  - [ ] Senha passa a exigir no mínimo 8 caracteres, com pelo menos uma letra e um número.
-  - [ ] Mensagem de bloqueio é exibida ao usuário; não revela se o e-mail existe.
-  - [ ] Projeto compila sem erros.
+  - [x] Login passa a contabilizar tentativas falhas e bloqueia temporariamente a conta após 5 tentativas seguidas (ex.: 5 minutos), desbloqueando após o período.
+  - [x] Login válido continua funcionando e zera o contador de falhas.
+  - [x] Senha passa a exigir no mínimo 8 caracteres, com pelo menos uma letra e um número.
+  - [x] Mensagem de bloqueio é exibida ao usuário; não revela se o e-mail existe.
+  - [x] Projeto compila sem erros.
+- **Validação:** build 0/0; app real + `travel_tester`. Signup rejeita curta/sem número/sem letra e aceita válida; 5 falhas gravam `LockoutEnd`+5min e a 6ª (senha correta) é bloqueada; após expirar (simulado no banco de testes) loga; sucesso zera contador; e-mail inexistente recebe a mesma mensagem. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-12 - Handlers de exceção e HTTPS por ambiente
 - **Status:** `Aguardando Aprovação`

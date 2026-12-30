@@ -119,3 +119,15 @@
   - [x] Persiste apenas últimos 4 dígitos e bandeira; nenhum dado inválido gravado.
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
+
+## TASK-11 - Endurecer autenticação: lockout e política de senha
+- **PR / Task:** `fix/TASK-11-lockout-politica-senha` (aguardando aprovação).
+- **Escopo:** `Program.cs` (opções Identity) e `Controllers/AccountController.cs` (somente `Login`).
+- **Critérios de aceite:**
+  - [x] Contabiliza falhas e bloqueia após 5 tentativas por 5 minutos, desbloqueando após o período.
+  - [x] Login válido funciona e zera o contador.
+  - [x] Senha mínima de 8 caracteres com pelo menos uma letra e um número.
+  - [x] Mensagem de bloqueio genérica, sem revelar existência do e-mail.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observação:** a política aplicada no cadastro decorre das opções de Identity em `Program.cs` (a ação de signup não foi alterada).
