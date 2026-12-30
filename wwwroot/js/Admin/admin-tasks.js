@@ -1,4 +1,11 @@
 ﻿document.addEventListener("DOMContentLoaded", function () {
+  const getAntiForgeryToken = () => {
+    const el = document.querySelector(
+      'input[name="__RequestVerificationToken"]',
+    );
+    return el ? el.value : "";
+  };
+
   const initializeDragAndDrop = () => {
     document
       .querySelectorAll(".kanban-drop-zone .admin-card")
@@ -35,7 +42,10 @@
 
         const response = await fetch("/Admin/UpdateTaskStatus", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            RequestVerificationToken: getAntiForgeryToken(),
+          },
           body: JSON.stringify({ id: taskId, status: newStatus }),
         });
 
@@ -68,7 +78,10 @@
 
     const response = await fetch("/Admin/CreateTask", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        RequestVerificationToken: getAntiForgeryToken(),
+      },
       body: JSON.stringify({ title, description, priority, status }),
     });
 
@@ -82,7 +95,10 @@
   window.moveTask = async function (id, newStatus) {
     const response = await fetch("/Admin/UpdateTaskStatus", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        RequestVerificationToken: getAntiForgeryToken(),
+      },
       body: JSON.stringify({ id, status: newStatus }),
     });
 
@@ -96,7 +112,10 @@
 
     const response = await fetch("/Admin/DeleteTask", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        RequestVerificationToken: getAntiForgeryToken(),
+      },
       body: JSON.stringify({ id }),
     });
 

@@ -1,4 +1,11 @@
 ﻿document.addEventListener("DOMContentLoaded", () => {
+  const getAntiForgeryToken = () => {
+    const el = document.querySelector(
+      'input[name="__RequestVerificationToken"]',
+    );
+    return el ? el.value : "";
+  };
+
   const statusFilters = document.querySelectorAll(
     'input[name="status-filter"]',
   );
@@ -101,6 +108,7 @@
       method: "POST",
       headers: {
         "Content-Type": "application/json",
+        RequestVerificationToken: getAntiForgeryToken(),
       },
       body: JSON.stringify(selectedIds),
     })
