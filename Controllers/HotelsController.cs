@@ -135,6 +135,11 @@ public class HotelsController : Controller
     {
         var hotel = await _context.Hotels.FindAsync(id);
         if (hotel == null) return NotFound();
+        if (!HotelDatesAreValid(checkIn, checkOut, out var dateError))
+        {
+            TempData["Error"] = dateError;
+            return RedirectToAction(nameof(Payment), new { id, roomType, guests });
+        }
         ViewBag.RoomType = roomType;
         ViewData["CheckIn"] = checkIn?.ToString("yyyy-MM-dd");
         ViewData["CheckOut"] = checkOut?.ToString("yyyy-MM-dd");
@@ -149,12 +154,13 @@ public class HotelsController : Controller
         var hotel = await _context.Hotels.FindAsync(id);
         if (hotel == null) return NotFound();
 
-        if (checkIn.HasValue && checkOut.HasValue && checkOut.Value.Date <= checkIn.Value.Date)
+        if (!HotelDatesAreValid(checkIn, checkOut, out var dateError))
         {
-            TempData["Error"] = "A data de saída precisa ser posterior à data de entrada.";
-            return RedirectToAction(nameof(Booking), new { id, roomType, checkIn = checkIn.Value.ToString("yyyy-MM-dd"), guests });
+            TempData["Error"] = dateError;
+            // Mantém o usuário na tela de pagamento (que exibe TempData["Error"]) sem repassar datas inválidas.
+            return RedirectToAction(nameof(Payment), new { id, roomType, guests });
         }
-       
+
         var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
         ViewBag.UserCards = await _context.UserCards
             .Where(c => c.UserId == userId)
@@ -177,14 +183,14 @@ public class HotelsController : Controller
         var hotel = await _context.Hotels.FindAsync(hotelId);
         if (hotel == null) return NotFound();
 
+        if (!HotelDatesAreValid(checkIn, checkOut, out var dateError))
+        {
+            TempData["Error"] = dateError;
+            return RedirectToAction(nameof(Payment), new { id = hotelId, roomType, guests });
+        }
         if (checkIn.HasValue && checkOut.HasValue)
         {
             nights = (checkOut.Value.Date - checkIn.Value.Date).Days;
-            if (nights < 1)
-            {
-                TempData["Error"] = "A data de saída precisa ser posterior à data de entrada.";
-                return RedirectToAction(nameof(Booking), new { id = hotelId, roomType, checkIn = checkIn.Value.ToString("yyyy-MM-dd"), guests });
-            }
         }
         nights = Math.Max(1, nights);
 
@@ -230,6 +236,22 @@ public class HotelsController : Controller
         return RedirectToAction("Ticket");
     }
 
+    private static bool HotelDatesAreValid(DateTime? checkIn, DateTime? checkOut, out string? error)
+    {
+        error = null;
+        if (checkIn.HasValue && checkIn.Value.Date < DateTime.Today)
+        {
+            error = "A data de entrada não pode ser anterior a hoje.";
+            return false;
+        }
+        if (checkIn.HasValue && checkOut.HasValue && checkOut.Value.Date <= checkIn.Value.Date)
+        {
+            error = "A data de saída precisa ser posterior à data de entrada.";
+            return false;
+        }
+        return true;
+    }
+
     [Authorize]
     [HttpGet]
     public async Task<IActionResult> Ticket(int? id)
@@ -259,6 +281,7 @@ public class HotelsController : Controller
     [HttpGet]
     public IActionResult Create() => View();
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create([Bind("Id,Name,Type,Location,Overview,MapUrl,MainImage,GalleryImages,Stars,Price,Rating,Reviews,Amenities,Region,BookingMode,CheckIn,CheckOut,ReceptionMode,ZipCode,Country")] Hotel hotel)

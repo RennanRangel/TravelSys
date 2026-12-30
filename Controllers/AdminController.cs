@@ -14,12 +14,25 @@ public class AdminController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IConfiguration _configuration;
 
-    public AdminController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public AdminController(ApplicationDbContext context, UserManager<ApplicationUser> userManager, IConfiguration configuration)
     {
         _context = context;
         _userManager = userManager;
+        _configuration = configuration;
     }
+
+    // Admin Master configurável: mesmo ponto de configuração do seed (Authentication:AdminEmail)
+    private string? AdminMasterEmail => _configuration["Authentication:AdminEmail"]?.Trim();
+
+    private bool IsAdminMaster =>
+        !string.IsNullOrEmpty(AdminMasterEmail) &&
+        string.Equals(User.Identity?.Name, AdminMasterEmail, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsMasterEmail(string? email) =>
+        !string.IsNullOrEmpty(AdminMasterEmail) &&
+        string.Equals(email, AdminMasterEmail, StringComparison.OrdinalIgnoreCase);
 
     public async Task<IActionResult> Index()
     {
@@ -48,6 +61,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> SalvarAdmin(string firstName, string lastName, string email, string password, string phone, UserRole role)
     {
         if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(password))
@@ -107,14 +121,17 @@ public class AdminController : Controller
 
         ViewBag.CurrentPage = page;
         ViewBag.TotalPages = totalPages;
+        ViewData["AdminMasterEmail"] = AdminMasterEmail;
+        ViewData["IsAdminMaster"] = IsAdminMaster;
 
         return View(admins);
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> AtualizarAdmin(string userId, string firstName, string lastName, string email, string phone, UserRole role, string newPassword)
     {
-        if (User.Identity?.Name != "admin@gmail.com")
+        if (!IsAdminMaster)
         {
             TempData["ErrorMessage"] = "Apenas o Admin Master tem permissão para editar outros administradores.";
             return RedirectToAction("GestaoUsuarios");
@@ -165,9 +182,10 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> ExcluirUsuario(string userId)
     {
-        if (User.Identity?.Name != "admin@gmail.com")
+        if (!IsAdminMaster)
         {
             TempData["ErrorMessage"] = "Apenas o Admin Master pode excluir administradores.";
             return RedirectToAction("GestaoUsuarios");
@@ -176,7 +194,7 @@ public class AdminController : Controller
         var user = await _userManager.FindByIdAsync(userId);
         if (user == null) return NotFound();
 
-        if (user.Email == "admin@gmail.com")
+        if (IsMasterEmail(user.Email))
         {
             TempData["ErrorMessage"] = "O Admin Master não pode ser excluído.";
             return RedirectToAction("GestaoUsuarios");
@@ -193,52 +211,6 @@ public class AdminController : Controller
         }
 
         return RedirectToAction("GestaoUsuarios");
-    }
-
-    public async Task<IActionResult> FixDb()
-    {
-        var results = new List<string>();
-        string[] queries = {
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS Region LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS BookingMode LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS CheckIn LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS CheckOut LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS ReceptionMode LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS ZipCode LONGTEXT NULL;",
-            "ALTER TABLE Hotels ADD COLUMN IF NOT EXISTS Country LONGTEXT NULL;",
-            "ALTER TABLE Hotels MODIFY COLUMN Stars INT NULL;"
-        };
-
-        foreach (var query in queries)
-        {
-            try
-            {
-                await _context.Database.ExecuteSqlRawAsync(query);
-                results.Add($"Sucesso: {query}");
-            }
-            catch (Exception ex)
-            {
-                if (ex.Message.Contains("Duplicate column name") || ex.Message.Contains("already exists"))
-                {
-                    results.Add($"Ignorado (já existe): {query}");
-                }
-                else
-                {
-                    try 
-                    {
-                        var standardQuery = query.Replace("IF NOT EXISTS ", "");
-                        await _context.Database.ExecuteSqlRawAsync(standardQuery);
-                        results.Add($"Sucesso (Standard): {standardQuery}");
-                    }
-                    catch (Exception ex2)
-                    {
-                        results.Add($"Erro: {query} - {ex2.Message}");
-                    }
-                }
-            }
-        }
-        
-        return Content("Resultado da atualização:\n" + string.Join("\n", results));
     }
 
     public async Task<IActionResult> GestaoViagens()
@@ -411,26 +383,12 @@ public class AdminController : Controller
 
     public async Task<IActionResult> GerenciarTarefas()
     {
-        try {
-            await _context.Database.ExecuteSqlRawAsync(@"
-                CREATE TABLE IF NOT EXISTS AdminTasks (
-                    Id INT AUTO_INCREMENT PRIMARY KEY,
-                    Title LONGTEXT NOT NULL,
-                    Description LONGTEXT NULL,
-                    Status LONGTEXT NOT NULL,
-                    Priority LONGTEXT NOT NULL,
-                    AssignedTo LONGTEXT NULL,
-                    CreatedAt DATETIME(6) NOT NULL,
-                    CompletedAt DATETIME(6) NULL
-                );
-            ");
-        } catch { }
-
         var tasks = await _context.AdminTasks.OrderByDescending(t => t.CreatedAt).ToListAsync();
         return View(tasks);
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateTask([FromBody] AdminTask task)
     {
         if (string.IsNullOrEmpty(task.Title))
@@ -443,6 +401,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> UpdateTaskStatus([FromBody] UpdateTaskRequest request)
     {
         var task = await _context.AdminTasks.FindAsync(request.Id);
@@ -459,6 +418,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteTask([FromBody] DeleteTaskRequest request)
     {
         var task = await _context.AdminTasks.FindAsync(request.Id);
@@ -495,6 +455,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateFlight(AdminViewModel model)
     {
         
@@ -608,6 +569,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteFlight(int id)
     {
         var flight = await _context.Flights.FindAsync(id);
@@ -620,6 +582,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteMassFlight([FromBody] List<int> ids)
     {
         var flights = await _context.Flights.Where(f => ids.Contains(f.Id)).ToListAsync();
@@ -643,6 +606,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateHotel(AdminViewModel model)
     {
         if (model.HotelMainImageUpload != null)
@@ -703,6 +667,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteHotel(int id)
     {
         var hotel = await _context.Hotels.FindAsync(id);
@@ -715,6 +680,7 @@ public class AdminController : Controller
     }
 
     [HttpPost]
+    [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteMassHotel([FromBody] List<int> ids)
     {
         var hotels = await _context.Hotels.Where(h => ids.Contains(h.Id)).ToListAsync();

@@ -1,0 +1,295 @@
+# TEST.md - Validação Funcional
+
+> Build de referência: `dotnet build Projeto-Hotel-Aviao.sln`.
+
+## Execução
+
+- **Data:** 2026-12-30
+- **Código testado:** branches locais `fix/TASK-01-ticket-voo-autorizacao`, `fix/TASK-02-protecao-escrita-csrf`, `fix/TASK-03-redirecionamento-cartao` e `fix/TASK-05-aviso-nulidade-perfil`, integradas em uma branch temporária de teste (as branches ainda não foram enviadas ao GitHub; PRs ainda não abertos).
+- **Ambiente:** app ASP.NET Core executado de verdade em `http://127.0.0.1:5088` (`dotnet run --no-build --urls ...`), contra um banco MySQL 8 dedicado de testes (`travel_tester`), criado com o schema atual e descartado ao final. Nenhum dado do banco `travel` foi tocado.
+- **Massa de teste:** 2 usuários comuns cadastrados via `/Account/Signup`, admin semeado (`admin@gmail.com`), 1 voo inserido no banco de teste, cartões e reservas criados pelos próprios fluxos HTTP.
+- **Build:** `0 erro(s), 0 aviso(s)` na integração das 4 branches; cada branch individual compila com 0 erros.
+- **Limitação:** não houve inspeção visual em navegador (responsividade/layout); os diffs não alteram Razor, CSS ou JavaScript, apenas controllers. O ramo de `user == null` após `FindByIdAsync` (TASK-05) não é alcançável pelo fluxo normal e foi validado por build + revisão de código.
+
+## Resultado geral
+
+| Task | Branch | Veredito |
+|---|---|---|
+| TASK-01 | `fix/TASK-01-ticket-voo-autorizacao` | **Aprovado** |
+| TASK-02 | `fix/TASK-02-protecao-escrita-csrf` | **Aprovado** |
+| TASK-03 | `fix/TASK-03-redirecionamento-cartao` | **Aprovado** |
+| TASK-04 | — (backlog, sem código) | Não aplicável |
+| TASK-05 | `fix/TASK-05-aviso-nulidade-perfil` | **Aprovado** |
+| TASK-07 | `fix/TASK-07-seed-sem-credenciais-padrao` | **Aprovado** (ver seção "Ciclo TASK-07" ao final) |
+
+---
+
+## TASK-01 - Restringir acesso ao ticket de voo ao próprio usuário
+- **PR / Task:** `fix/TASK-01-ticket-voo-autorizacao`
+- **Status:** `Aprovado`
+- **Ambiente:** app real em `http://127.0.0.1:5088` + MySQL `travel_tester`
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Dono acessa `/Flights/Ticket?id={reserva}` | 200 exibindo o ticket | 200, conteúdo do voo `TestAir` presente | - | Passou |
+| Outro usuário acessa o mesmo id | 302 para `/Account?tab=bookings`, sem dados | 302 para `/Account?tab=bookings`; corpo sem `TestAir`/`TKT` | - | Passou |
+| Id inexistente (`999999`) | 302 para `/Account?tab=bookings` | 302 para `/Account?tab=bookings` | - | Passou |
+| Id não numérico (`abc`) | 302 para `/Account?tab=bookings` | 302 para `/Account?tab=bookings` | - | Passou |
+| Sem id | 302 para `/Account?tab=bookings` | 302 para `/Account?tab=bookings` | - | Passou |
+| Regressão: `/Flights/Ticket` logo após reservar (TempData) | 200 com a reserva recém-criada | 200, conteúdo `TestAir` presente | - | Passou |
+
+## TASK-02 - Reforçar autorização e proteção CSRF em ações de escrita
+- **PR / Task:** `fix/TASK-02-protecao-escrita-csrf`
+- **Status:** `Aprovado`
+- **Ambiente:** app real em `http://127.0.0.1:5088` + MySQL `travel_tester`
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Usuário comum reserva voo (`CompletePayment` com token) | 302 `/Flights/Ticket` e reserva criada | 302 `/Flights/Ticket`; ticket acessível | - | Passou |
+| Anônimo envia `CompletePayment` com token válido | 302 login, nenhuma reserva criada | 302 `/Account/Login?ReturnUrl=/Flights/CompletePayment`; reservas 1 → 1 | - | Passou |
+| Usuário comum envia `Flights/Create` | 302 `AccessDenied`, nenhum voo criado | 302 `/Account/AccessDenied?ReturnUrl=/Flights/Create`; voos 1 → 1 | - | Passou |
+| Usuário comum envia `Hotels/Create` | 302 `AccessDenied` | 302 `/Account/AccessDenied?ReturnUrl=/Hotels/Create` | - | Passou |
+| Admin envia `Flights/Create` | 302 listagem e voo criado | 302 `/Flights/Listing`; voo `AdminAir` criado | - | Passou |
+| `UpdateProfile` sem token CSRF | 400 | 400 | - | Passou |
+| `UpdateProfile` com header `RequestVerificationToken` | 200 `{"success":true}` | 200 `{"success":true}`; nome atualizado no banco | - | Passou |
+| `DeleteFlightBooking` sem token | 400 | 400 | - | Passou |
+| `DeleteStayBooking` sem token | 400 | 400 | - | Passou |
+| `DeleteFlightBooking` com token, reserva própria | 200 `success:true` e reserva removida | 200 `{"success":true}`; registro inexistente após exclusão | - | Passou |
+
+## TASK-03 - Impedir redirecionamento aberto no controller de cartões
+- **PR / Task:** `fix/TASK-03-redirecionamento-cartao`
+- **Status:** `Aprovado`
+- **Ambiente:** app real em `http://127.0.0.1:5088` + MySQL `travel_tester`
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| `AddCard` com `returnUrl=https://evil.example/phish` | 302 para `/Account?tab=payments` | 302 `/Account?tab=payments` | - | Passou |
+| `AddCard` com `returnUrl=//evil.example/phish` | 302 para `/Account?tab=payments` | 302 `/Account?tab=payments` | - | Passou |
+| `AddCard` com `returnUrl=/Account/Index?tab=payments` (local) | 302 para o próprio caminho local | 302 `/Account/Index?tab=payments` | - | Passou |
+| Persistência do cartão | salvar só os 4 últimos dígitos | 3 cartões de teste salvos com `LastFourDigits=1111` | - | Passou |
+| `DeleteCard` com `returnUrl=https://evil.example/x` | 302 para `/Account?tab=payments` e cartão removido | 302 `/Account?tab=payments`; cartão removido | - | Passou |
+| Falha ao salvar cartão | mensagem genérica, sem `ex.Message` | conferido por revisão de código (não foi possível provocar exceção de banco no fluxo) | - | Passou (revisão) |
+
+## TASK-05 - Corrigir aviso de possível referência nula em UpdateProfile
+- **PR / Task:** `fix/TASK-05-aviso-nulidade-perfil`
+- **Status:** `Aprovado`
+- **Ambiente:** build + app real em `http://127.0.0.1:5088` + MySQL `travel_tester`
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| `dotnet build Projeto-Hotel-Aviao.sln` com a correção | 0 erros e 0 avisos | 0 erros, 0 avisos | - | Passou |
+| `UpdateProfile` com token (fluxo normal) | 200 e nome atualizado | 200 `{"success":true}`; nome `TesterUpdated` no banco | - | Passou |
+| `FindByIdAsync` retornando nulo | JSON `success:false` sem exceção | caminho não alcançável no fluxo normal; validado por revisão de código | - | Passou (revisão) |
+
+## Regressão geral
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Home anônima | 200 | 200 | - | Passou |
+| Página de login | 200 com token antiforgery | 200 com token | - | Passou |
+| Cadastro de usuário | 302 `/` | 302 `/` (2 usuários) | - | Passou |
+| Listagem de voos autenticada | 200 | 200 | - | Passou |
+| Login do admin semeado | 302 `/Admin` | 302 `/Admin` | - | Passou |
+| TASK-04 (redefinição de senha) | — | sem código para testar; segue no backlog | - | Não aplicável |
+
+---
+
+## Ciclo TASK-07 - Remover credenciais padrão do seed de administradores
+
+- **Data:** 2026-12-30
+- **PR / Task:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6)
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-07-seed-sem-credenciais-padrao` (commit `7bd02dd`, base `developer` em `2bea72f`); diff restrito a `Data/DbInitializer.cs` e `README.md`.
+- **Ambiente:** app ASP.NET Core executado de verdade em `http://127.0.0.1:5089` (`dotnet run --no-build --urls ...`) contra o MySQL 8 dedicado de testes `travel_tester`, recriado com `EnsureDeleted/EnsureCreated` nos cenários A e D e descartado ao final. O banco `travel` não foi tocado.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` com `0 erro(s), 0 aviso(s)`.
+- **Configuração usada nos testes:** credenciais apenas por variáveis de ambiente (`Authentication__AdminEmail`, `Authentication__AdminPassword`, `Authentication__Admin2Email`, `Authentication__Admin2Password`), com valores fictícios de teste.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| A. Banco novo, sem nenhuma configuração `Authentication:Admin*` | app sobe, registra aviso, não cria usuário/admin | home 200, login 200; log `>>> DB SEED: Administrador inicial não criado. Configure Authentication:AdminEmail e Authentication:AdminPassword via user-secrets ou variáveis de ambiente.`; usuários 0; admins 0 | - | Passou |
+| A. Login com credenciais antigas `admin@gmail.com`/`12345678` e `admin@gmail.com`/`admin123` | não autenticar | 200 (permanece no login) nos dois | - | Passou |
+| B. `AdminEmail` + `AdminPassword` configurados (banco sem usuários) | 1 admin criado com papel `Admin` | log `Admin user created: admin.teste@example.com`; 1 usuário; 1 vínculo com papel `Admin` | - | Passou |
+| B. Login do admin configurado | 302 para `/Admin` | 302 `Location: /Admin`; `GET /Admin` 200; `GET /Admin/GestaoUsuarios` 200 | - | Passou |
+| B. Login com `admin@gmail.com`/`12345678` e com senha errada | não autenticar | 200 (sem redirect) nos dois | - | Passou |
+| B. `Admin2Email` informado sem `Admin2Password` | segundo admin ignorado com aviso | log `>>> DB SEED: Segundo administrador ignorado. Informe Authentication:Admin2Email e Authentication:Admin2Password juntos.`; total permanece 1 usuário | - | Passou |
+| C. Reinício sem configuração, banco já contendo 1 admin | não cria admin novo nem duplica; mantém o existente | log de aviso; 1 usuário; 1 papel `Admin`; login do admin configurado 302 `/Admin` | - | Passou |
+| D. Banco novo com `AdminEmail`/`AdminPassword` e `Admin2Email`/`Admin2Password` completos | 2 admins criados e ambos logam | logs `Admin user created: admin1.teste@example.com` e `Admin2 user created: admin2.teste@example.com`; 2 usuários; 2 papéis `Admin`; ambos login 302 `/Admin` | - | Passou |
+| Código: fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678` | removidos do seed | conferido no diff: `Data/DbInitializer.cs` não contém esses valores; também removidos os `UPDATE`/`INSERT` manuais que referenciavam `admin@gmail.com` | - | Passou |
+| README: instruções de configuração segura | documenta `user-secrets`/variáveis de ambiente e ausência de admin padrão | seção "4. Configure o administrador inicial (opcional)" e "Credenciais de Acesso" atualizadas; apenas placeholders, sem segredos reais | - | Passou |
+
+### Limitações e observações
+- A validação do README foi por revisão de texto; o comando `dotnet user-secrets init` não foi executado nesta rodada (não altera o repositório).
+- Fora do escopo (registrado no `PLAN.md`): com o admin configurado, as ações de Admin Master em `AdminController` (`AtualizarAdmin`, `ExcluirUsuario`) e a view `GestaoUsuarios` continuam presas ao e-mail fixo `admin@gmail.com` — **TASK-17**. A conta `admin@gmail.com` deixou de ser criada pelo seed, então esses botões não aparecem e as ações retornam "Apenas o Admin Master...".
+- Fora do escopo: o seed novo não remove contas `admin@gmail.com`/`admin2@gmail.com` já existentes em bancos antigos — **TASK-18** (operacional, exige aprovação).
+- `wwwroot/js/Account/auth.js` não é carregado por nenhuma view atual; a função `isAdmin()` também compara com `admin@gmail.com` (TASK-17).
+
+## Ciclo TASK-12 - Handlers de exceção e HTTPS por ambiente
+- **PR / Task:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7)
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-12-erros-e-https-por-ambiente` (commit `c4cee36`, base `developer` em `04c7d72`); diff restrito a `Program.cs`.
+- **Ambiente:** app ASP.NET Core real em `http://127.0.0.1:5091` (Production) e `http://127.0.0.1:5092` (Development) via `dotnet run --no-build`, contra o MySQL 8 de testes `travel_tester` (recriado com `EnsureDeleted/EnsureCreated` e descartado ao final). O banco `travel` não foi tocado.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` com `0 erro(s), 0 aviso(s)`.
+- **Gatilho de exceção:** `GET /Flights/Listing?pageNumber=-5` (parâmetro negativo gera erro no MySQL/Pomelo), após cadastro de usuário de teste.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Production: login e cadastro de usuário | app funcional | `/Account/Login` 200; signup 302 `/` | - | Passou |
+| Production: exceção não tratada | 500 com página de erro amigável, sem detalhes técnicos | status 500; corpo contém `An error occurred while processing your request`; não contém `MySqlConnector`, erro SQL nem `Stack Trace` | - | Passou |
+| Production: `UseHsts`/`UseHttpsRedirection` fora de Development | pipeline de produção com HSTS + redirect | `UseHttpsRedirection` ativo: log `Failed to determine the https port for redirect.` (teste HTTP sem porta HTTPS configurada); `UseHsts` presente no mesmo bloco fora de Development (revisão de código) | - | Passou |
+| Production: página detalhada de desenvolvedor | ausente | nenhuma ocorrência de `DeveloperExceptionPage` no log | - | Passou |
+| Development: mesma exceção | página detalhada do desenvolvedor | status 500 com detalhes técnicos (`MySqlConnector`/SQL) no corpo | - | Passou |
+| Development: sem redirecionamento HTTPS forçado | sem aviso de porta HTTPS | nenhum aviso `Failed to determine the https port` no log | - | Passou |
+| Código: `Program.cs` | `UseDeveloperExceptionPage` só em Development | `if (app.Environment.IsDevelopment())` para exception page; `else` com `UseExceptionHandler("/Home/Error")`, `UseHsts()` e `UseHttpsRedirection()` | - | Passou |
+
+### Limitações e observações
+- O teste foi HTTP (sem certificado); o redirecionamento efetivo para HTTPS não foi exercitado, apenas a presença/atividade do middleware.
+- O teste em Development não repetiu o cenário com `UseHsts` (não se aplica).
+
+## Ciclo TASK-13 - Validar datas de viagem e hospedagem
+- **PR / Task:** `fix/TASK-13-validacao-datas-reservas` (PR #8)
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-13-validacao-datas-reservas` (commit `0898b73`, base `developer` em `e4c08ba`); diff restrito a `Controllers/FlightsController.cs` e `Controllers/HotelsController.cs`.
+- **Ambiente:** app ASP.NET Core real em `http://127.0.0.1:5093` (`Development`) contra o MySQL 8 de testes `travel_tester` (recriado com `EnsureDeleted/EnsureCreated` e descartado ao final). O banco `travel` não foi tocado. Voo, hotel e cartão de teste inseridos apenas no banco de testes; usuário cadastrado via `/Account/Signup` e autenticado via `/Account/Login`.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` com `0 erro(s), 0 aviso(s)`.
+- **Datas usadas:** passado = hoje-2 dias; futuro = hoje+10 e hoje+15 dias.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Voo `Booking` GET com ida no passado | 302 para listagem, mensagem clara, sem renderizar reserva | 302 `/Flights/Listing`; mensagem "A data de ida não pode ser anterior a hoje." visível na listagem | - | Passou |
+| Voo `Booking` GET com volta anterior à ida | 302 com mensagem clara | 302 `/Flights/Listing`; mensagem "A data de volta não pode ser anterior à data de ida." visível | - | Passou |
+| Voo `Booking` GET com datas válidas | 200 | 200 | - | Passou |
+| Voo `Payment` GET com ida no passado / volta anterior à ida | 302 para listagem, sem tela de pagamento | 302 `/Flights/Listing` com mensagem visível nos dois casos | - | Passou |
+| Voo `Payment` GET com datas válidas | 200 | 200 | - | Passou |
+| Voo `CompletePayment` POST com ida no passado | sem criar reserva, 302 para listagem com mensagem | 302 `/Flights/Listing`; `Bookings` 0 -> 0; mensagem visível | - | Passou |
+| Voo `CompletePayment` POST com volta anterior à ida | sem criar reserva, mensagem clara | 302 `/Flights/Listing`; `Bookings` 0; mensagem de volta visível | - | Passou |
+| Voo `CompletePayment` POST com datas válidas | reserva criada e 302 para `Ticket` | 302 `/Flights/Ticket`; 1 reserva com `TravelDate` = data futura informada | - | Passou |
+| Hotel `Booking` GET com check-in no passado | rejeitar com mensagem clara, sem tela de reserva | 302 `/Hotels/Payment/1?guests=1` (sem repassar datas); mensagem de entrada anterior a hoje visível no alerta | - | Passou |
+| Hotel `Booking` GET com check-out = check-in | rejeitar com mensagem clara | 302 `/Hotels/Payment/1?guests=1`; mensagem de saída posterior à entrada visível | - | Passou |
+| Hotel `Booking` GET com datas válidas | 200 | 200 | - | Passou |
+| Hotel `Payment` GET com check-in no passado / check-out anterior ao check-in | rejeitar com mensagem clara, sem tela de pagamento com dados inválidos | 302 `/Hotels/Payment/1?guests=1` (sem datas); mensagem visível nos dois casos | - | Passou |
+| Hotel `Payment` GET com datas válidas | 200 | 200 | - | Passou |
+| Hotel `CompletePayment` POST com check-in no passado | sem criar reserva, mensagem clara | 302 `/Hotels/Payment/1?...` sem datas; `HotelBookings` 0 -> 0; mensagem visível | - | Passou |
+| Hotel `CompletePayment` POST com check-out = check-in | sem criar reserva, mensagem clara | 302 sem datas; `HotelBookings` 0; mensagem visível | - | Passou |
+| Hotel `CompletePayment` POST com datas válidas | reserva criada com noites corretas e 302 para `Ticket` | 302 `/Hotels/Ticket`; 1 reserva `2027-01-09` a `2027-01-14`, 5 noites | - | Passou |
+
+### Limitações e observações
+- `Views/Hotels/hotel-booking.cshtml` e `Views/Hotels/Listing.cshtml` não renderizam `TempData["Error"]` (comportamento pré-existente). Como a TASK-13 tem views fora de escopo, as rejeições de hotel redirecionam para `Payment` **sem** as datas inválidas, onde o alerta é exibido. Registrado como **TASK-19** no `PLAN.md` (exibir erro também nas telas de reserva/listagem de hotéis).
+- A validação de disponibilidade/calendário do voo (`FlightOperatesOn`) não foi alterada.
+
+## Ciclo TASK-15 - Validar dados do cartão antes de salvar
+- **PR / Task:** `fix/TASK-15-validacao-cartao`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-15-validacao-cartao` (base `developer`); diff restrito a `Controllers/CardsController.cs`.
+- **Ambiente:** app real em `http://127.0.0.1:5094` (`Development`) contra `travel_tester` (recriado e descartado). Usuário de teste criado via signup/login; cartões enviados via POST `/Cards/AddCard` com token antiforgery.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Visa válido `4242 4242 4242 4242`, validade `12/30` | grava só últimos 4 + bandeira | `4242\|Visa\|12/30` | - | Passou |
+| Mastercard `5105105105105100` | grava Mastercard | `5100\|Mastercard\|01/2031` | - | Passou |
+| Mastercard faixa 2221-2720 (`2223...`, Luhn ok) | grava Mastercard | `0007\|Mastercard\|04/30` | - | Passou |
+| Amex `378282246310005` | grava Amex | `0005\|Amex\|02/29` | - | Passou |
+| Elo BIN `457631...` (Luhn ok) | grava Elo (não Visa) | `0009\|Elo\|03/30` | - | Passou |
+| Luhn inválido | rejeita, nada gravado | total permaneceu 5 ao final; nenhum registro do número | - | Passou |
+| Número curto (12 dígitos) | rejeita | não gravado | - | Passou |
+| Número com letras | rejeita | não gravado | - | Passou |
+| Validade expirada `01/20` | rejeita | não gravado | - | Passou |
+| Validade mês `13/30` | rejeita | não gravado | - | Passou |
+| Validade formato `2030-12` | rejeita | não gravado | - | Passou |
+| Bandeira desconhecida (prefixo 9, Luhn ok) | rejeita em vez de assumir Visa | não gravado | - | Passou |
+| Titular vazio | rejeita | não gravado | - | Passou |
+| Total gravado | exatamente os 5 válidos | `COUNT(*)=5` | - | Passou |
+
+### Limitações e observações
+- A lista de BINs Elo é a de prefixos públicos conhecidos; BINs novos não cobertos retornam erro (comportamento seguro).
+- Validação de feedback nos JS (`account.js` etc.) não foi alterada: a rejeição no servidor já exibe `TempData["Error"]` nos fluxos atuais.
+
+## Ciclo TASK-11 - Endurecer autenticação: lockout e política de senha
+- **PR / Task:** `fix/TASK-11-lockout-politica-senha`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-11-lockout-politica-senha` (base `developer`); diff em `Program.cs` e `Controllers/AccountController.cs` (somente `Login`).
+- **Ambiente:** app real `http://127.0.0.1:5095` (`Development`) + `travel_tester` (recriado/descartado). Fim do lockout simulado no banco de testes (`LockoutEnd` no passado) para não esperar 5 minutos.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Signup senha curta `abc123` | rejeitar (mín. 8) | 200 com erro "at least 8 characters"; usuário não criado | - | Passou |
+| Signup sem número `abcdefgh` | rejeitar | 200 com erro "at least one digit" | - | Passou |
+| Signup sem letra `12345678` | rejeitar | 200 com erro "at least one lowercase" | - | Passou |
+| Signup senha válida `Senha@123` | criar e logar | 302 `/`; somente 1 usuário `@example.com` criado | - | Passou |
+| Falhas de login 1-4 | contador incrementa, sem lockout | `AccessFailedCount` 1..4, `LockoutEnd` null | - | Passou |
+| 5ª falha | bloqueia 5 min | contador zera e `LockoutEnd` = +5 min | - | Passou |
+| 6ª tentativa com senha correta durante lockout | bloqueia, mensagem genérica | 200 com mensagem "temporarily locked..." | - | Passou |
+| Após expirar lockout (simulado) | login válido volta | 302 `/` | - | Passou |
+| 4 falhas + login válido (2º usuário) | zera contador | `count=4` -> login 302 -> `count=0` | - | Passou |
+| Login com e-mail inexistente | mesma mensagem genérica, sem revelar existência | 200 com a mesma mensagem de bloqueio/falha | - | Passou |
+
+### Limitações e observações
+- O tempo real de 5 minutos foi simulado movendo `LockoutEnd` no banco de testes; o valor configurado (5 min) foi conferido pelo `LockoutEnd` gravado.
+- A política exige letra minúscula (Identity não tem "qualquer letra"): senhas só com maiúsculas + números são rejeitadas — comportamento mais estrito que o mínimo do critério.
+
+## Ciclo TASK-10 - Remover alteração de schema em ações GET
+- **PR / Task:** `fix/TASK-10-migrations-sem-ddl-em-get`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-10-migrations-sem-ddl-em-get` (base `developer`); diff em `Controllers/AdminController.cs` e `Data/DbInitializer.cs`.
+- **Ambiente:** app real `http://127.0.0.1:5096` (`Development`) + `travel_tester` (recriado/descartado). Tabela `AdminTasks` removida manualmente no banco de testes antes de subir o app.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Código: DDL no `AdminController` | nenhum `ExecuteSqlRaw`/`CREATE`/`ALTER`/`FixDb` | grep sem ocorrências | - | Passou |
+| Startup recria `AdminTasks` | tabela criada no boot, antes das verificações de coluna | após drop = 0; após startup = 1 | - | Passou |
+| Colunas de `Hotels` (Region/BookingMode/Country) | garantidas no startup (como já fazia `EnsureSchemaRepair`) | presentes em `information_schema` | - | Passou |
+| `GET /Admin/FixDb` | 404 (ação removida) | 404 | - | Passou |
+| `GET /Admin/GerenciarTarefas` | 200 listando tarefas | 200 | - | Passou |
+| `POST /Admin/CreateTask` + listagem | persiste e exibe | 200 `{"success":true,"id":1}`; título visível na página | - | Passou |
+
+### Limitações e observações
+- A criação idempotente permanece no `DbInitializer` (startup), padrão pré-existente do projeto; não foram criadas migrations EF novas porque o schema real diverge das migrations antigas (fora do escopo).
+- `FixDb` não era referenciada por nenhuma view/JS (grep sem resultados).
+
+## Ciclo TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
+- **PR / Task:** `fix/TASK-17-admin-master-configuravel`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-17-admin-master-configuravel` (base `developer`); diff em `Controllers/AdminController.cs`, `Views/Admin/GestaoUsuarios.cshtml` e remoção de `wwwroot/js/Account/auth.js`.
+- **Ambiente:** app real `http://127.0.0.1:5097` (`Development`) + `travel_tester` (recriado/descartado); master = `Authentication__AdminEmail=master.t17@example.com`, segundo admin via `Admin2*`.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| Código: hardcode | nenhum `admin@gmail.com` em controller/view | grep sem ocorrências; `auth.js` removido (não referenciado por nenhuma view) | - | Passou |
+| Master configurado em `GestaoUsuarios` | badge Admin Master, botões editar/excluir visíveis | 200; badge presente; `edit-admin-btn` presente; 1 form `ExcluirUsuario` (apenas para o não-master) | - | Passou |
+| Master tenta se autoexcluir | bloqueado | 302; master continua existindo (1) | - | Passou |
+| Master edita segundo admin | altera dados | 302; `FirstName=EditadoPeloMaster` no banco | - | Passou |
+| Segundo admin (não-master) em `GestaoUsuarios` | sem botões, "Somente Master" | 200; sem `edit-admin-btn`; texto presente; 0 forms de exclusão | - | Passou |
+| Não-master tenta editar o master (POST direto) | bloqueado, banco inalterado | 302; `FirstName` do master inalterado (`Admin`) | - | Passou |
+| Master exclui segundo admin | remove apenas o segundo | 302; segundo = 0, master = 1 | - | Passou |
+
+### Limitações e observações
+- O `DbInitializer` da `developer` ainda contém o `UPDATE ... WHERE Email='admin@gmail.com'` pré-existente; esse trecho é removido pela **TASK-07** (PR #6) — na integração das duas branches ele desaparece.
+- Sem `Authentication:AdminEmail` configurado, nenhum usuário é tratado como Master (comportamento seguro; ninguém edita/exclui admins).
+
+## Ciclo TASK-08 - Antiforgery no AdminController e JS admin
+- **PR / Task:** `fix/TASK-08-antiforgery-admin`
+- **Status:** `Aprovado`
+- **Código testado:** branch `fix/TASK-08-antiforgery-admin` (base `developer`); diff em `Controllers/AdminController.cs`, `wwwroot/js/Admin/admin-tasks.js`, `wwwroot/js/Admin/admin-management.js`, `Views/Admin/GerenciarTarefas.cshtml`, `Views/Admin/GestaoViagens.cshtml`, `Views/Admin/GestaoHospedagens.cshtml`.
+- **Ambiente:** app real `http://127.0.0.1:5098` (`Development`) + `travel_tester` (recriado/descartado), logado como admin; voos/hotéis de teste inseridos no banco de testes.
+- **Build:** `0 erro(s), 0 aviso(s)`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| `CreateTask` sem token | 400, nada gravado | 400; `AdminTasks=0` | - | Passou |
+| `CreateTask` com header `RequestVerificationToken` | 200 e persiste | 200 `{"success":true,"id":1}` | - | Passou |
+| `UpdateTaskStatus` sem/com token | 400 sem alterar; 200 alterando | sem: 400, status `afazer`; com: 200, `concluido` | - | Passou |
+| `DeleteTask` sem/com token | 400 mantendo; 200 removendo | sem: 400, 1 tarefa; com: 200, 0 tarefas | - | Passou |
+| `DeleteMassFlight` sem/com token | 400 mantendo; 200 removendo | sem: 400, 2 voos; com: 200, 1 voo | - | Passou |
+| `DeleteMassHotel` sem/com token | idem | sem: 400, 2 hotéis; com: 200, 1 hotel | - | Passou |
+| `DeleteFlight` (form) sem/com token | 400 mantendo; 302 removendo | sem: 400; com: 302, 0 voos | - | Passou |
+| `DeleteHotel` (form) sem/com token | idem | sem: 400; com: 302, 0 hotéis | - | Passou |
+| `SalvarAdmin` sem/com token | 400 sem criar; 302 criando | sem: 400, usuário 0; com: 302, usuário 1 | - | Passou |
+| `AtualizarAdmin`/`ExcluirUsuario` sem token | 400 | 400 nos dois | - | Passou |
+| `CreateFlight`/`CreateHotel` sem token | 400 | 400 nos dois | - | Passou |
+| Código: cobertura | todo POST do controller com validação | 14/14 `[HttpPost]` com `[ValidateAntiForgeryToken]` (12 novos + `UpdateFlight`/`UpdateHotel` pré-existentes); formulários Razor já emitem token automaticamente | - | Passou |
+
+### Limitações e observações
+- `CreateFlight`/`CreateHotel` com token são exercitados pelos formulários multipart existentes (token de formulário Razor) e serão validados em profundidade na TASK-09 (uploads).
+- Os JS leem o primeiro `__RequestVerificationToken` da página (campo oculto adicionado nas views de gestão/tarefas); tokens do ASP.NET são intercambiáveis na mesma sessão.

@@ -8,6 +8,8 @@
     var concluido = Model.Where(t => t.Status == "concluido").ToList();
 }
 
+@Html.AntiForgeryToken()
+
 <div class="mgmt-header mb-4">
     <div>
         <h1 class="mgmt-title">Gerenciar Tarefas</h1>

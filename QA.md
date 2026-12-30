@@ -1,0 +1,165 @@
+# QA.md - Qualidade e Escopo
+
+## TASK-01 - Restringir acesso ao ticket de voo ao próprio usuário
+- **PR / Task:** `fix/TASK-01-ticket-voo-autorizacao`
+- **Escopo:** `Dentro do Escopo`
+- **Veredito:** `Aprovado`
+
+### Conferência diff × PLAN.md × TEST.md
+- Único arquivo alterado: `Controllers/FlightsController.cs`.
+- Única ação alterada: `Ticket` — adiciona filtro por `UserId`/`UserEmail` do usuário autenticado e troca o fallback `flight-ticket` por redirecionamento para `Account/Index?tab=bookings` com `TempData["ErrorMessage"]`.
+- Nada além do escopo foi tocado (sem views, models, rotas ou banco).
+- TEST.md registra todos os cenários de aceite aprovados no app real.
+
+### Observações
+- Nenhuma mudança de layout, HTML, CSS ou JavaScript — sem impacto de responsividade ou acessibilidade.
+- A mensagem usa `TempData["ErrorMessage"]`, a mesma convenção já usada em `HotelsController.Ticket`; a tela de conta não renderiza esse TempData atualmente (comportamento herdado), mas o redirecionamento seguro ocorre.
+- Observação fora do escopo: `Account/Index` filtra reservas por `b.UserId == user.Id || b.UserEmail == user.Email`; o ticket segue a mesma regra, mantendo consistência.
+
+## TASK-02 - Reforçar autorização e proteção CSRF em ações de escrita
+- **PR / Task:** `fix/TASK-02-protecao-escrita-csrf`
+- **Escopo:** `Dentro do Escopo`
+- **Veredito:** `Aprovado`
+
+### Conferência diff × PLAN.md × TEST.md
+- Arquivos alterados: `Controllers/AccountController.cs` (+3 atributos), `Controllers/FlightsController.cs` (+2 atributos), `Controllers/HotelsController.cs` (+1 atributo) — exatamente o escopo permitido.
+- Sem alteração de regras de negócio, views, JS, models ou rotas.
+- TEST.md confirma: anônimo bloqueado em `CompletePayment`; usuário comum bloqueado em `Flights/Create` e `Hotels/Create`; admin continua podendo criar; `UpdateProfile` e os dois `Delete*Booking` rejeitam sem token e funcionam com token.
+
+### Observações
+- O JS `wwwroot/js/Account/account.js` já envia o header `RequestVerificationToken`, portanto o fluxo real de perfil/exclusão não quebra (confirmado em execução).
+- Os GETs `Flights/Create` e `Hotels/Create` continuam públicos (apenas renderizam formulário); a proteção pedida era sobre as ações POST. Se quiser restringir também os GETs, abrir task própria.
+- Sem impacto de UX, responsividade ou acessibilidade (apenas atributos de autorização/antiforgery).
+
+## TASK-03 - Impedir redirecionamento aberto no controller de cartões
+- **PR / Task:** `fix/TASK-03-redirecionamento-cartao`
+- **Escopo:** `Dentro do Escopo`
+- **Veredito:** `Aprovado`
+
+### Conferência diff × PLAN.md × TEST.md
+- Único arquivo alterado: `Controllers/CardsController.cs`.
+- `AddCard` e `DeleteCard` passam por `RedirectToLocal`, que só aceita `Url.IsLocalUrl`; fallback `RedirectToAction("Index","Account", new { tab = "payments" })`.
+- Exceção ao salvar cartão agora exibe mensagem genérica.
+- TEST.md confirma URLs externas/protocolo-relativo caindo em `/Account?tab=payments`, URL local preservada, cartão removido corretamente e persistência só dos 4 últimos dígitos.
+
+### Observações
+- O fallback gera `/Account?tab=payments` (ação default omitida pela rota), URL local válida que abre a aba de pagamentos.
+- Sem mudança de views/CSS/JS — sem impacto de UX visual, responsividade ou acessibilidade.
+- Observação fora do escopo (pré-existente): formulário ainda envia o número completo do cartão ao servidor, que persiste apenas os 4 últimos dígitos; recomenda-se tokenização por gateway em produção.
+
+## TASK-05 - Corrigir aviso de possível referência nula em UpdateProfile
+- **PR / Task:** `fix/TASK-05-aviso-nulidade-perfil`
+- **Escopo:** `Dentro do Escopo`
+- **Veredito:** `Aprovado`
+
+### Conferência diff × PLAN.md × TEST.md
+- Único arquivo alterado: `Controllers/AccountController.cs`, uma única linha adicionada na ação `UpdateProfile` (checagem de nulo após `FindByIdAsync`).
+- Build final com 0 erros e 0 avisos; fluxo normal de `UpdateProfile` validado em TEST.md.
+
+### Observações
+- Sem impacto de UX, responsividade ou acessibilidade.
+
+## TASK-07 - Remover credenciais padrão do seed de administradores
+- **PR / Task:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6, aberto, não integrado)
+- **Escopo:** `Dentro do Escopo`
+- **Veredito:** `Aprovado`
+
+### Conferência diff × PLAN.md × TEST.md
+- Arquivos alterados: `Data/DbInitializer.cs` e `README.md` — exatamente o escopo permitido (`Program.cs` não foi necessário).
+- `Data/DbInitializer.cs`: removidos os fallbacks `admin@gmail.com`/`12345678` e `admin2@gmail.com`/`12345678`; o admin inicial só é criado quando `Authentication:AdminEmail` e `Authentication:AdminPassword` estão preenchidos; o segundo admin é opcional e só é criado com `Admin2Email` + `Admin2Password` juntos; sem configuração o app inicia sem criar admin e registra aviso no log. Também foram removidos os `UPDATE`/`INSERT` manuais que referenciavam `admin@gmail.com` no reparo de schema.
+- `README.md`: nova seção "4. Configure o administrador inicial (opcional)" com `dotnet user-secrets` e variáveis de ambiente; "Credenciais de Acesso" atualizada; removida a promessa de admin criado automaticamente. Nenhum segredo real no texto.
+- TEST.md registra os cenários A (sem config), B (admin configurado + admin2 parcial), C (reinício sem config) e D (dois admins), todos aprovados, além de build 0 erros/0 avisos.
+- Sem alterações em controllers, views, models, migrations ou banco; nenhuma mudança de layout, CSS ou JavaScript — sem impacto de UX, responsividade ou acessibilidade.
+
+### Observações (fora do escopo, registradas no PLAN.md)
+- `Controllers/AdminController.cs` (`AtualizarAdmin`, `ExcluirUsuario`), `Views/Admin/GestaoUsuarios.cshtml` e `wwwroot/js/Account/auth.js` ainda tratam `admin@gmail.com` como "Admin Master". Com a TASK-07, o admin configurado não é reconhecido como master: os botões de editar/excluir administradores não aparecem e as ações retornam "Apenas o Admin Master...". Registrado como **TASK-17**.
+- Contas `admin@gmail.com`/`admin2@gmail.com` já criadas em bancos existentes não são removidas pelo seed novo e continuam com a senha conhecida. Registrado como **TASK-18** (operacional, depende de aprovação e acesso ao banco real).
+
+## TASK-04 - Fluxo de redefinição de senha inseguro
+- **PR / Task:** não há PR nem código implementado (backlog).
+- **Escopo:** não aplicável.
+- **Veredito:** pendente de decisão do usuário; não entra nesta rodada de QA.
+
+## Parecer geral de QA
+- **Escopo:** todas as branches de código estão `Dentro do Escopo`.
+- **Veredito:** `Aprovado` para TASK-01, TASK-02, TASK-03, TASK-05 e TASK-07.
+- Nenhuma alteração fora do escopo foi encontrada nos diffs revisados contra `developer`.
+- TASK-07 está com PR #6 aberto e aguarda aprovação do usuário para integração; TASK-04 e TASK-06 seguem em backlog; TASK-17 e TASK-18 foram abertas a partir de achados da TASK-07.
+
+## TASK-12 - Handlers de exceção e HTTPS por ambiente
+- **PR / Task:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7, aguardando aprovação).
+- **Escopo:** `Program.cs` apenas; nenhuma view/controller/model alterado.
+- **Critérios de aceite:**
+  - [x] `UseDeveloperExceptionPage` restrito a `Development`.
+  - [x] Fora de `Development`: `UseExceptionHandler("/Home/Error")` com a página genérica já existente (`Views/Home/Error.cshtml`), sem detalhes técnicos (confirmado em execução).
+  - [x] `UseHsts()` e `UseHttpsRedirection()` habilitados no bloco fora de `Development`.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observações:** teste realizado em HTTP; o redirecionamento para HTTPS em si não foi exercitado (sem certificado), apenas o middleware ativo.
+
+## TASK-13 - Validar datas de viagem e hospedagem
+- **PR / Task:** `fix/TASK-13-validacao-datas-reservas` (PR #8, aguardando aprovação).
+- **Escopo:** apenas `Controllers/FlightsController.cs` e `Controllers/HotelsController.cs`.
+- **Critérios de aceite:**
+  - [x] Voos rejeitam ida anterior a hoje e volta anterior à ida em `Booking`, `Payment` e `CompletePayment`.
+  - [x] Hotéis rejeitam check-in anterior a hoje e check-out menor ou igual ao check-in em `Booking`, `Payment` e `CompletePayment`.
+  - [x] Rejeições exibem mensagem clara (`TempData["Error"]`), não criam reserva e não encaminham datas inválidas ao pagamento.
+  - [x] Reservas com datas válidas continuam funcionando (voo e hotel).
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observações:** em hotéis, a rejeição redireciona para `Payment` sem datas porque `hotel-booking.cshtml`/`Listing.cshtml` não exibem `TempData["Error"]`; registrado como TASK-19 para exibir o alerta também nessas telas.
+
+## TASK-15 - Validar dados do cartão antes de salvar
+- **PR / Task:** `fix/TASK-15-validacao-cartao` (aguardando aprovação).
+- **Escopo:** apenas `Controllers/CardsController.cs`.
+- **Critérios de aceite:**
+  - [x] Luhn + 13-19 dígitos após remover espaços/hífens.
+  - [x] Validade `MM/AA`/`MM/AAAA` validada e rejeitada se expirada.
+  - [x] Bandeira Visa/Mastercard/Amex/Elo identificada por BIN; desconhecida retorna erro (sem padrão Visa).
+  - [x] Persiste apenas últimos 4 dígitos e bandeira; nenhum dado inválido gravado.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+
+## TASK-11 - Endurecer autenticação: lockout e política de senha
+- **PR / Task:** `fix/TASK-11-lockout-politica-senha` (aguardando aprovação).
+- **Escopo:** `Program.cs` (opções Identity) e `Controllers/AccountController.cs` (somente `Login`).
+- **Critérios de aceite:**
+  - [x] Contabiliza falhas e bloqueia após 5 tentativas por 5 minutos, desbloqueando após o período.
+  - [x] Login válido funciona e zera o contador.
+  - [x] Senha mínima de 8 caracteres com pelo menos uma letra e um número.
+  - [x] Mensagem de bloqueio genérica, sem revelar existência do e-mail.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observação:** a política aplicada no cadastro decorre das opções de Identity em `Program.cs` (a ação de signup não foi alterada).
+
+## TASK-10 - Remover alteração de schema em ações GET
+- **PR / Task:** `fix/TASK-10-migrations-sem-ddl-em-get` (aguardando aprovação).
+- **Escopo:** `Controllers/AdminController.cs` (remoção de `FixDb` e do DDL em `GerenciarTarefas`) e `Data/DbInitializer.cs` (criação de `AdminTasks` no startup).
+- **Critérios de aceite:**
+  - [x] `FixDb` removida (não executa DDL via GET).
+  - [x] Criação de `AdminTasks` fora de `GerenciarTarefas`, no startup idempotente.
+  - [x] `GerenciarTarefas` continua listando normalmente.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+
+## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
+- **PR / Task:** `fix/TASK-17-admin-master-configuravel` (aguardando aprovação).
+- **Escopo:** `Controllers/AdminController.cs` (checagens de Admin Master), `Views/Admin/GestaoUsuarios.cshtml` e remoção de `wwwroot/js/Account/auth.js` (sem uso).
+- **Critérios de aceite:**
+  - [x] E-mail do Admin Master vem de `Authentication:AdminEmail` (ponto único, mesma chave do seed).
+  - [x] Admin configurado edita/exclui demais administradores e vê os botões.
+  - [x] Conta mestre protegida contra autoexclusão.
+  - [x] `auth.js`: removido por não ser usado por nenhuma view.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
+- **Observação:** o `UPDATE` com `admin@gmail.com` em `DbInitializer` é resolvido pela TASK-07 (PR #6) na integração.
+
+## TASK-08 - Antiforgery no AdminController e JS admin
+- **PR / Task:** `fix/TASK-08-antiforgery-admin` (aguardando aprovação).
+- **Escopo:** atributos em `AdminController`, header de token em `admin-tasks.js`/`admin-management.js` e token exposto nas views `GerenciarTarefas`/`GestaoViagens`/`GestaoHospedagens`.
+- **Critérios de aceite:**
+  - [x] Todas as ações POST do `AdminController` rejeitam requisição sem token (400 testado em todas).
+  - [x] `admin-tasks.js` e `admin-management.js` enviam `RequestVerificationToken` nos `fetch` POST.
+  - [x] Fluxos de salvar admin, excluir voo/hotel (unitário e massa) e gerenciar tarefas funcionam com token válido.
+  - [x] Build 0 erros/0 avisos.
+- **Veredito:** `Aprovado` - `Dentro do Escopo`.
