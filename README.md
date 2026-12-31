@@ -115,6 +115,42 @@ Opcionalmente, um segundo administrador pode ser criado informando `Authenticati
 
 > Importante: escolha uma senha forte e não versione `appsettings.json` com essas credenciais.
 
+### 4.1 Configure o envio de e-mail para redefinição de senha (opcional)
+
+O fluxo de "Forgot Password" usa `System.Net.Mail.SmtpClient` (sem pacote adicional) e é controlado pelas chaves abaixo, via user-secrets ou variáveis de ambiente (nunca versionadas):
+
+| Chave | Default | Descrição |
+|---|---|---|
+| `Email:Enabled` | `false` | `true` envia por SMTP; `false` não envia |
+| `Email:Host` | vazio | Servidor SMTP (ex.: `localhost` para Mailpit/smtp4dev) |
+| `Email:Port` | `587` | Porta SMTP |
+| `Email:User` | vazio | Usuário SMTP (se vazio, envia sem autenticação) |
+| `Email:Password` | vazio | Senha SMTP |
+| `Email:From` | vazio | Endereço remetente |
+| `Email:UseSsl` | `true` | Usa STARTTLS/SSL no `SmtpClient` |
+| `Email:PublicBaseUrl` | vazio | URL pública usada no link (ex.: `https://localhost:5001`); se vazio, usa o host da requisição |
+
+Comportamento quando `Email:Enabled=false` (default):
+- Em `Development`: **não envia e-mail**; o link de redefinição (com token) é gravado no log com o aviso `DEV ONLY`.
+- Fora de `Development`: não envia e não registra link/token; grava apenas um erro no log.
+
+Exemplo (desenvolvimento, sem SMTP):
+
+```bash
+dotnet user-secrets set "Email:Enabled" "false"
+dotnet user-secrets set "Email:PublicBaseUrl" "https://localhost:5001"
+```
+
+Exemplo (SMTP local com Mailpit/smtp4dev):
+
+```bash
+dotnet user-secrets set "Email:Enabled" "true"
+dotnet user-secrets set "Email:Host" "localhost"
+dotnet user-secrets set "Email:Port" "1025"
+dotnet user-secrets set "Email:From" "no-reply@travel.local"
+dotnet user-secrets set "Email:PublicBaseUrl" "https://localhost:5001"
+```
+
 ### 5. Execute a aplicação
 ```bash
 dotnet run

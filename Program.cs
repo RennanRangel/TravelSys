@@ -2,10 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
+using ProjetoHotelAviao.Services.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddScoped<IEmailSender, EmailService>();
 
 string mySqlConnection = builder.Configuration.GetConnectionString("DefaultDatabase") 
     ?? throw new InvalidOperationException("Connection string 'DefaultDatabase' not found.");
