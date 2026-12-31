@@ -69,10 +69,15 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
-    using (var scope = app.Services.CreateScope())
+    if (!string.Equals(app.Configuration["Database:RunInitializer"], "false", StringComparison.OrdinalIgnoreCase))
     {
-        var services = scope.ServiceProvider;
-        await DbInitializer.Initialize(services);
+        using (var scope = app.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            await DbInitializer.Initialize(services);
+        }
     }
 
 app.Run();
+
+public partial class Program { }
