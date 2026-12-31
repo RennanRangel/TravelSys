@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
@@ -24,20 +25,24 @@ public class HomeController : Controller
         // Destinos em destaque: rotas de voos mais frequentes (top 3).
         var destinos = _context.Flights.AsNoTracking()
             .GroupBy(f => new { f.From, f.To })
-            .OrderByDescending(g => g.Count())
-            .Take(3)
-            .Select(g =>
+            .Select(g => new
             {
-                var primeira = g.OrderBy(f => f.Price).First();
-                return new
-                {
-                    Nome = g.Key.From + " -> " + g.Key.To,
-                    Preco = "R$ " + primeira.Price.ToString("0.00"),
-                    Meta = primeira.Duration
-                };
+                g.Key.From,
+                g.Key.To,
+                Count = g.Count(),
+                MinPrice = g.Min(f => f.Price),
+                MinDuration = g.Min(f => f.Duration)
+            })
+            .OrderByDescending(x => x.Count)
+            .Take(3)
+            .ToList()
+            .Select(x => new
+            {
+                Nome = x.From + " -> " + x.To,
+                Preco = "R$ " + x.MinPrice.ToString("0.00"),
+                Meta = x.MinDuration
             })
             .ToList();
-
         ViewData["Destinos"] = destinos;
         return View();
     }
