@@ -236,11 +236,69 @@ public class AccountController : Controller
         var user = await _userManager.FindByEmailAsync(email);
         if (user == null)
         {
-            ModelState.AddModelError(string.Empty, "Email not found.");
+            // Ainda assim mostra página de confirmação para não vazar existência de contas.
+            return RedirectToAction("ForgotPasswordConfirmation", new { email = email });
+        }
+
+        // Gera token de redefinição e redireciona para a tela de nova senha.
+        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+        return RedirectToAction("SetPassword", new { email = email, token = token });
+    }
+
+    public IActionResult ForgotPasswordConfirmation(string email)
+    {
+        ViewData["Email"] = email;
+        return View();
+    }
+
+    [HttpGet]
+    public IActionResult SetPassword(string email, string token)
+    {
+        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(token)) return RedirectToAction("Login");
+        ViewData["Email"] = email;
+        ViewData["Token"] = token;
+        return View();
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetPassword(string email, string token, string password, string confirmPassword)
+    {
+        if (password != confirmPassword)
+        {
+            ModelState.AddModelError(string.Empty, "Passwords do not match.");
+            ViewData["Email"] = email;
+            ViewData["Token"] = token;
             return View();
         }
 
-        return RedirectToAction("SetPassword", new { email = email });
+        var user = await _userManager.FindByEmailAsync(email);
+        if (user == null) return RedirectToAction("Login");
+
+        // Valida o token antes de resetar a senha.
+        var result = await _userManager.ResetPasswordAsync(user, token, password);
+
+        if (user == null)
+        {
+            return NotFound();
+        }
+
+        if (result.Succeeded)
+        {
+            user.IsBCryptPassword = false;
+            await _userManager.UpdateAsync(user);
+
+            TempData["SuccessMessage"] = "Password successfully reset. You can now login.";
+            return RedirectToAction("Login");
+        }
+
+        foreach (var error in result.Errors)
+        {
+            ModelState.AddModelError(string.Empty, error.Description);
+        }
+        ViewData["Email"] = email;
+        ViewData["Token"] = token;
+        return View();
     }
 
     [HttpGet]
