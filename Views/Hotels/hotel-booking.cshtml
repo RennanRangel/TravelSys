@@ -51,6 +51,15 @@
         </a>
     </header>
 
+    @if (TempData["Error"] is string errorMessage)
+    {
+        <div class="alert alert-danger d-flex align-items-center gap-2" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> @errorMessage</div>
+    }
+    @if (TempData["Success"] is string successMessage)
+    {
+        <div class="alert alert-success d-flex align-items-center gap-2" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i> @successMessage</div>
+    }
+
     <div class="booking-page-layout">
         <div class="booking-main-column">
             <section class="booking-itinerary-panel hotel-stay-panel" aria-labelledby="hotel-stay-title">
