@@ -1,0 +1,18 @@
+@{
+    var destinos = (ViewData["Destinos"] as IEnumerable<dynamic>) ?? new List<dynamic>();
+}
+
+<div class="destinations-grid">
+@foreach (var d in destinos)
+{
+    <div class="dest-card">
+        <h3 class="dest-card-title">@d.Nome</h3>
+        <p class="dest-card-price">@d.Preco</p>
+        <p class="dest-card-meta">@d.Meta</p>
+    </div>
+}
+@if (!destinos.Any())
+{
+    <p class="dest-card-meta">Nenhum destino encontrado.</p>
+}
+</div>
