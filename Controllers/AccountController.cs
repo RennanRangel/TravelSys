@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
 using ProjetoHotelAviao.Models.ViewModels;
+using ProjetoHotelAviao.Services.Email;
 using Microsoft.EntityFrameworkCore;
 
 namespace ProjetoHotelAviao.Controllers;
@@ -15,17 +16,23 @@ public class AccountController : Controller
     private readonly SignInManager<ApplicationUser> _signInManager;
     private readonly RoleManager<IdentityRole> _roleManager;
     private readonly ApplicationDbContext _context;
+    private readonly IEmailSender _emailSender;
+    private readonly IConfiguration _configuration;
 
     public AccountController(
         UserManager<ApplicationUser> userManager,
         SignInManager<ApplicationUser> signInManager,
         RoleManager<IdentityRole> roleManager,
-        ApplicationDbContext context)
+        ApplicationDbContext context,
+        IEmailSender emailSender,
+        IConfiguration configuration)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _roleManager = roleManager;
         _context = context;
+        _emailSender = emailSender;
+        _configuration = configuration;
     }
 
     [Authorize]
@@ -227,34 +234,43 @@ public class AccountController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ForgotPassword(string email)
     {
-        if (string.IsNullOrEmpty(email))
+        // Resposta sempre genérica: nunca revelar se o e-mail está cadastrado.
+        if (!string.IsNullOrWhiteSpace(email))
         {
-            ModelState.AddModelError(string.Empty, "Please enter your email address.");
-            return View();
+            var user = await _userManager.FindByEmailAsync(email);
+            if (user != null)
+            {
+                var token = await _userManager.GeneratePasswordResetTokenAsync(user);
+                var baseUrl = _configuration["Email:PublicBaseUrl"];
+                if (string.IsNullOrWhiteSpace(baseUrl))
+                {
+                    baseUrl = $"{Request.Scheme}://{Request.Host}";
+                }
+
+                var targetEmail = user.Email ?? email;
+                var resetLink = $"{baseUrl.TrimEnd('/')}/Account/SetPassword?email={Uri.EscapeDataString(targetEmail)}&token={Uri.EscapeDataString(token)}";
+                await _emailSender.SendPasswordResetAsync(targetEmail, resetLink);
+            }
         }
 
-        var user = await _userManager.FindByEmailAsync(email);
-        if (user == null)
-        {
-            // Ainda assim mostra página de confirmação para não vazar existência de contas.
-            return RedirectToAction("ForgotPasswordConfirmation", new { email = email });
-        }
-
-        // Gera token de redefinição e redireciona para a tela de nova senha.
-        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        return RedirectToAction("SetPassword", new { email = email, token = token });
+        return RedirectToAction("ForgotPasswordConfirmation");
     }
 
-    public IActionResult ForgotPasswordConfirmation(string email)
+    [HttpGet]
+    public IActionResult ForgotPasswordConfirmation()
     {
-        ViewData["Email"] = email;
         return View();
     }
 
     [HttpGet]
-    public IActionResult SetPassword(string email, string token)
+    public IActionResult SetPassword(string? email, string? token)
     {
-        if (string.IsNullOrEmpty(email) || string.IsNullOrEmpty(token)) return RedirectToAction("Login");
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+        {
+            TempData["ErrorMessage"] = "Link inválido ou expirado.";
+            return RedirectToAction("ForgotPassword");
+        }
+
         ViewData["Email"] = email;
         ViewData["Token"] = token;
         return View();
@@ -262,26 +278,32 @@ public class AccountController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetPassword(string email, string token, string password, string confirmPassword)
+    public async Task<IActionResult> SetPassword(string email, string password, string confirmPassword, string? token)
     {
+        ViewData["Email"] = email;
+        ViewData["Token"] = token;
+
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(token))
+        {
+            ModelState.AddModelError(string.Empty, "Link inválido ou expirado.");
+            return View();
+        }
+
         if (password != confirmPassword)
         {
             ModelState.AddModelError(string.Empty, "Passwords do not match.");
-            ViewData["Email"] = email;
-            ViewData["Token"] = token;
             return View();
         }
 
         var user = await _userManager.FindByEmailAsync(email);
-        if (user == null) return RedirectToAction("Login");
-
-        // Valida o token antes de resetar a senha.
-        var result = await _userManager.ResetPasswordAsync(user, token, password);
-
         if (user == null)
         {
-            return NotFound();
+            ModelState.AddModelError(string.Empty, "Link inválido ou expirado.");
+            return View();
         }
+
+        // Apenas o token recebido no link é aceito; nunca gerar token no servidor aqui.
+        var result = await _userManager.ResetPasswordAsync(user, token, password);
 
         if (result.Succeeded)
         {
@@ -292,60 +314,8 @@ public class AccountController : Controller
             return RedirectToAction("Login");
         }
 
-        foreach (var error in result.Errors)
-        {
-            ModelState.AddModelError(string.Empty, error.Description);
-        }
-        ViewData["Email"] = email;
-        ViewData["Token"] = token;
-        return View();
-    }
-
-    [HttpGet]
-    public IActionResult SetPassword(string email)
-    {
-        if (string.IsNullOrEmpty(email)) return RedirectToAction("Login");
-        ViewData["Email"] = email;
-        return View();
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetPassword(string email, string password, string confirmPassword)
-    {
-        if (password != confirmPassword)
-        {
-            ModelState.AddModelError(string.Empty, "Passwords do not match.");
-            ViewData["Email"] = email;
-            return View();
-        }
-
-        var user = await _userManager.FindByEmailAsync(email);
-        if (user == null) return RedirectToAction("Login");
-
-        var token = await _userManager.GeneratePasswordResetTokenAsync(user);
-        var result = await _userManager.ResetPasswordAsync(user, token, password);
-
-    if (user == null)
-{
-    return NotFound();
-}
-
-if (result.Succeeded)
-{
-    user.IsBCryptPassword = false;
-    await _userManager.UpdateAsync(user);
-
-    TempData["SuccessMessage"] = "Password successfully reset. You can now login.";
-    return RedirectToAction("Login");
-}
-
-        foreach (var error in result.Errors)
-        {
-            ModelState.AddModelError(string.Empty, error.Description);
-        }
-
-        ViewData["Email"] = email;
+        // Token inválido/expirado, usuário inexistente ou senha fora da política: erro genérico.
+        ModelState.AddModelError(string.Empty, "Link inválido ou expirado.");
         return View();
     }
 
