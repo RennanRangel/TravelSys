@@ -279,12 +279,12 @@
                     <div class="search-field">
                         <label class="sr-only">Ordenar por</label>
                         <select name="sortOrder" class="sort-select" onchange="this.form.submit()">
-                            <option value="" selected="@(ViewData["CurrentSort"] == null || ViewData["CurrentSort"] to string"")">Padrão</option>
-                            <option value="price_asc" @(ViewData["CurrentSort"]?.ToString() == "price_asc" ? "selected" : "")>Preço: menor para maior</option>
-                            <option value="price_desc" @(ViewData["CurrentSort"]?.ToString() == "price_desc" ? "selected" : "")>Preço: maior para menor</option>
-                            <option value="rating" @(ViewData["CurrentSort"]?.ToString() == "rating" ? "selected" : "")>Avaliação</option>
-                            <option value="name_asc" @(ViewData["CurrentSort"]?.ToString() == "name_asc" ? "selected" : "")>Nome: A-Z</option>
-                            <option value="name_desc" @(ViewData["CurrentSort"]?.ToString() == "name_desc" ? "selected" : "")>Nome: Z-A</option>
+                            <option value="" selected="@(ViewData["CurrentSort"] == null || ViewData["CurrentSort"]?.ToString() == "" ? "selected" : null)">Padrão</option>
+                            <option value="price_asc" selected="@(ViewData["CurrentSort"]?.ToString() == "price_asc" ? "selected" : null)">Preço: menor para maior</option>
+                            <option value="price_desc" selected="@(ViewData["CurrentSort"]?.ToString() == "price_desc" ? "selected" : null)">Preço: maior para menor</option>
+                            <option value="rating" selected="@(ViewData["CurrentSort"]?.ToString() == "rating" ? "selected" : null)">Avaliação</option>
+                            <option value="name_asc" selected="@(ViewData["CurrentSort"]?.ToString() == "name_asc" ? "selected" : null)">Nome: A-Z</option>
+                            <option value="name_desc" selected="@(ViewData["CurrentSort"]?.ToString() == "name_desc" ? "selected" : null)">Nome: Z-A</option>
                         </select>
                     </div>
                     <button type="submit" class="btn-search-listing">
