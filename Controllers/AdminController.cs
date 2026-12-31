@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
 using ProjetoHotelAviao.Models.ViewModels;
+using ProjetoHotelAviao.Services;
 using System.Security.Claims;
 
 namespace ProjetoHotelAviao.Controllers;
@@ -21,6 +23,42 @@ public class AdminController : Controller
         _context = context;
         _userManager = userManager;
         _configuration = configuration;
+    }
+
+    private static string UploadsPath => Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "images", "uploads");
+
+    private static bool AddValidatedUpload(
+        IFormFile? file,
+        string errorKey,
+        List<(IFormFile File, string CanonicalExt)> uploads,
+        ModelStateDictionary modelState,
+        out string? canonicalExt)
+    {
+        canonicalExt = null;
+        if (file == null) return true;
+
+        if (!ImageUploadValidator.TryValidateImage(file, out var ext, out var error))
+        {
+            modelState.AddModelError(errorKey, error ?? "Arquivo de imagem inválido.");
+            return false;
+        }
+
+        canonicalExt = ext;
+        uploads.Add((file, ext));
+        return true;
+    }
+
+    private static List<string> ReadGalleryPaths(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return new List<string>();
+        try
+        {
+            return System.Text.Json.JsonSerializer.Deserialize<List<string>>(json) ?? new List<string>();
+        }
+        catch
+        {
+            return new List<string>();
+        }
     }
 
     // Admin Master configurável: mesmo ponto de configuração do seed (Authentication:AdminEmail)
@@ -459,98 +497,62 @@ public class AdminController : Controller
     public async Task<IActionResult> CreateFlight(AdminViewModel model)
     {
         
-        model.NewFlight ??= new Flight();
-        if (model.NewFlight != null)
-        {
-            model.NewFlight.Airline = model.NewFlight.Airline?.Trim() ?? string.Empty;
-            model.NewFlight.From = model.NewFlight.From?.Trim() ?? string.Empty;
-            model.NewFlight.To = model.NewFlight.To?.Trim() ?? string.Empty;
-            model.NewFlight.Departure = model.NewFlight.Departure?.Trim() ?? string.Empty;
-            model.NewFlight.Arrival = model.NewFlight.Arrival?.Trim() ?? string.Empty;
+        var newFlight = model.NewFlight ??= new Flight();
+        newFlight.Airline = newFlight.Airline?.Trim() ?? string.Empty;
+        newFlight.From = newFlight.From?.Trim() ?? string.Empty;
+        newFlight.To = newFlight.To?.Trim() ?? string.Empty;
+        newFlight.Departure = newFlight.Departure?.Trim() ?? string.Empty;
+        newFlight.Arrival = newFlight.Arrival?.Trim() ?? string.Empty;
 
-            var prices = new List<decimal>();
-            if (model.NewFlight.EconomyPrice.HasValue) prices.Add(model.NewFlight.EconomyPrice.Value);
-            if (model.NewFlight.BusinessPrice.HasValue) prices.Add(model.NewFlight.BusinessPrice.Value);
-            if (model.NewFlight.FirstClassPrice.HasValue) prices.Add(model.NewFlight.FirstClassPrice.Value);
-            model.NewFlight.Price = prices.Any() ? prices.Min() : 0;
-        }
+        var prices = new List<decimal>();
+        if (newFlight.EconomyPrice.HasValue) prices.Add(newFlight.EconomyPrice.Value);
+        if (newFlight.BusinessPrice.HasValue) prices.Add(newFlight.BusinessPrice.Value);
+        if (newFlight.FirstClassPrice.HasValue) prices.Add(newFlight.FirstClassPrice.Value);
+        newFlight.Price = prices.Any() ? prices.Min() : 0;
 
-        if (model.FlightLogoUpload != null)
-        {
-            var fileName = Path.GetFileName(model.FlightLogoUpload.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            
-            var filePath = Path.Combine(uploads, uniqueFileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await model.FlightLogoUpload.CopyToAsync(stream);
-            }
-            model.NewFlight!.Logo = "/images/uploads/" + uniqueFileName;
-    
-            ModelState.Remove("NewFlight.Logo"); 
-        }
+        // Valida todos os uploads antes de gravar qualquer byte em disco.
+        var uploadsToSave = new List<(IFormFile File, string CanonicalExt)>();
+        AddValidatedUpload(model.FlightLogoUpload, "FlightLogoUpload", uploadsToSave, ModelState, out var logoExt);
+        AddValidatedUpload(model.FlightMainImageUpload, "FlightMainImageUpload", uploadsToSave, ModelState, out var mainExt);
 
-    
-        if (model.FlightMainImageUpload != null)
-        {
-            var fileName = Path.GetFileName(model.FlightMainImageUpload.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            
-            var filePath = Path.Combine(uploads, uniqueFileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await model.FlightMainImageUpload.CopyToAsync(stream);
-            }
-            model.NewFlight!.MainImage = "/images/uploads/" + uniqueFileName;
-        }
-
-    
-        if (model.NewFlight!.GalleryImagesUpload != null && model.NewFlight.GalleryImagesUpload.Count > 7)
+        var galleryFiles = newFlight.GalleryImagesUpload ?? new List<IFormFile>();
+        if (galleryFiles.Count > 7)
         {
             ModelState.AddModelError("NewFlight.GalleryImagesUpload", "You can only upload a maximum of 7 images.");
         }
-        if (model.NewFlight.Frequency == "weekly" && !model.NewFlight.OperatingDayOfWeek.HasValue)
+        else
+        {
+            for (var i = 0; i < galleryFiles.Count; i++)
+            {
+                if (!ImageUploadValidator.TryValidateImage(galleryFiles[i], out var ext, out var error))
+                {
+                    ModelState.AddModelError("NewFlight.GalleryImagesUpload", $"Imagem {i + 1} da galeria: {error}");
+                }
+                else
+                {
+                    uploadsToSave.Add((galleryFiles[i], ext));
+                }
+            }
+        }
+
+        if (newFlight.Frequency == "weekly" && !newFlight.OperatingDayOfWeek.HasValue)
         {
             ModelState.AddModelError("NewFlight.OperatingDayOfWeek", "Informe o dia da semana em que o voo opera.");
-        }
-        if (model.NewFlight.GalleryImagesUpload != null && model.NewFlight.GalleryImagesUpload.Count > 0 && ModelState.IsValid)
-        {
-            var galleryPaths = new List<string>();
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-
-            foreach (var file in model.NewFlight.GalleryImagesUpload)
-            {
-                var fileName = Path.GetFileName(file.FileName);
-                var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-                var filePath = Path.Combine(uploads, uniqueFileName);
-                
-                using (var stream = new FileStream(filePath, FileMode.Create))
-                {
-                    await file.CopyToAsync(stream);
-                }
-                galleryPaths.Add("/images/uploads/" + uniqueFileName);
-            }
-            model.NewFlight.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
         }
 
         ModelState.Remove("NewHotel.Rating");
         ModelState.Remove("NewHotel.Reviews");
         ModelState.Remove("NewFlight.Rating");
         ModelState.Remove("NewFlight.Reviews");
-        ModelState.Remove("NewFlight.Logo"); 
-        ModelState.Remove("NewFlight.MainImage"); 
-        if (!model.NewFlight.ScheduleStartDate.HasValue)
+        ModelState.Remove("NewFlight.Logo");
+        ModelState.Remove("NewFlight.MainImage");
+        if (!newFlight.ScheduleStartDate.HasValue)
             ModelState.AddModelError("NewFlight.ScheduleStartDate", "Informe a data da primeira operação do voo.");
-        if (model.NewFlight.SeatCapacity < 1)
+        if (newFlight.SeatCapacity < 1)
             ModelState.AddModelError("NewFlight.SeatCapacity", "Informe ao menos um assento.");
-        if (model.NewFlight.PetCapacity < 0)
+        if (newFlight.PetCapacity < 0)
             ModelState.AddModelError("NewFlight.PetCapacity", "O limite de animais não pode ser negativo.");
-       
+
         foreach (var key in ModelState.Keys.Where(k => k.StartsWith("NewHotel")))
         {
             ModelState.Remove(key);
@@ -558,12 +560,41 @@ public class AdminController : Controller
 
         if (ModelState.IsValid)
         {
-            _context.Flights.Add(model.NewFlight);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(GestaoViagens));
+            var saved = await ImageUploadValidator.SaveValidatedImagesAsync(uploadsToSave, UploadsPath);
+            if (!saved.Success)
+            {
+                ModelState.AddModelError(string.Empty, saved.Error ?? "Falha ao salvar as imagens.");
+            }
+            else
+            {
+                var index = 0;
+                if (logoExt != null) newFlight.Logo = saved.RelativePaths[index++];
+                if (mainExt != null) newFlight.MainImage = saved.RelativePaths[index++];
+                if (galleryFiles.Count > 0)
+                {
+                    var galleryPaths = new List<string>();
+                    for (var i = 0; i < galleryFiles.Count; i++)
+                    {
+                        galleryPaths.Add(saved.RelativePaths[index++]);
+                    }
+                    newFlight.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
+                }
+
+                _context.Flights.Add(newFlight);
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    return RedirectToAction(nameof(GestaoViagens));
+                }
+                catch (DbUpdateException)
+                {
+                    _context.Entry(newFlight).State = EntityState.Detached;
+                    ImageUploadValidator.DeleteUploadedImages(saved.RelativePaths, UploadsPath);
+                    ModelState.AddModelError(string.Empty, "Não foi possível salvar o voo. Tente novamente.");
+                }
+            }
         }
 
-       
         model.Flights = await _context.Flights.ToListAsync();
         return View("GestaoViagens", model);
     }
@@ -609,42 +640,32 @@ public class AdminController : Controller
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateHotel(AdminViewModel model)
     {
-        if (model.HotelMainImageUpload != null)
+        model.NewHotel ??= new Hotel();
+
+        // Valida todos os uploads antes de gravar qualquer byte em disco.
+        var uploadsToSave = new List<(IFormFile File, string CanonicalExt)>();
+        AddValidatedUpload(model.HotelMainImageUpload, "HotelMainImageUpload", uploadsToSave, ModelState, out var mainExt);
+
+        var galleryFiles = model.NewHotel.GalleryImagesUpload ?? new List<IFormFile>();
+        if (galleryFiles.Count > 7)
         {
-            var fileName = Path.GetFileName(model.HotelMainImageUpload.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            
-            var filePath = Path.Combine(uploads, uniqueFileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await model.HotelMainImageUpload.CopyToAsync(stream);
-            }
-            model.NewHotel.MainImage = "/images/uploads/" + uniqueFileName;
+            ModelState.AddModelError("NewHotel.GalleryImagesUpload", "You can only upload a maximum of 7 images.");
         }
-
-        if (model.NewHotel.GalleryImagesUpload != null && model.NewHotel.GalleryImagesUpload.Count > 0)
+        else
         {
-            var galleryPaths = new List<string>();
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-
-            foreach (var file in model.NewHotel.GalleryImagesUpload)
+            for (var i = 0; i < galleryFiles.Count; i++)
             {
-                var fileName = Path.GetFileName(file.FileName);
-                var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-                var filePath = Path.Combine(uploads, uniqueFileName);
-                
-                using (var stream = new FileStream(filePath, FileMode.Create))
+                if (!ImageUploadValidator.TryValidateImage(galleryFiles[i], out var ext, out var error))
                 {
-                    await file.CopyToAsync(stream);
+                    ModelState.AddModelError("NewHotel.GalleryImagesUpload", $"Imagem {i + 1} da galeria: {error}");
                 }
-                galleryPaths.Add("/images/uploads/" + uniqueFileName);
+                else
+                {
+                    uploadsToSave.Add((galleryFiles[i], ext));
+                }
             }
-            model.NewHotel.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
         }
-      
+
         foreach (var key in ModelState.Keys.Where(k => k.StartsWith("NewFlight")))
         {
             ModelState.Remove(key);
@@ -653,13 +674,42 @@ public class AdminController : Controller
         ModelState.Remove("NewHotel.Stars");
         ModelState.Remove("NewHotel.Rating");
         ModelState.Remove("NewHotel.Reviews");
-        ModelState.Remove("NewHotel.Logo"); 
+        ModelState.Remove("NewHotel.Logo");
 
         if (ModelState.IsValid)
         {
-            _context.Hotels.Add(model.NewHotel);
-            await _context.SaveChangesAsync();
-            return RedirectToAction(nameof(GestaoHospedagens));
+            var saved = await ImageUploadValidator.SaveValidatedImagesAsync(uploadsToSave, UploadsPath);
+            if (!saved.Success)
+            {
+                ModelState.AddModelError(string.Empty, saved.Error ?? "Falha ao salvar as imagens.");
+            }
+            else
+            {
+                var index = 0;
+                if (mainExt != null) model.NewHotel.MainImage = saved.RelativePaths[index++];
+                if (galleryFiles.Count > 0)
+                {
+                    var galleryPaths = new List<string>();
+                    for (var i = 0; i < galleryFiles.Count; i++)
+                    {
+                        galleryPaths.Add(saved.RelativePaths[index++]);
+                    }
+                    model.NewHotel.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
+                }
+
+                _context.Hotels.Add(model.NewHotel);
+                try
+                {
+                    await _context.SaveChangesAsync();
+                    return RedirectToAction(nameof(GestaoHospedagens));
+                }
+                catch (DbUpdateException)
+                {
+                    _context.Entry(model.NewHotel).State = EntityState.Detached;
+                    ImageUploadValidator.DeleteUploadedImages(saved.RelativePaths, UploadsPath);
+                    ModelState.AddModelError(string.Empty, "Não foi possível salvar o hotel. Tente novamente.");
+                }
+            }
         }
 
         model.Hotels = await _context.Hotels.ToListAsync();
@@ -733,114 +783,98 @@ public class AdminController : Controller
         if (flight.FirstClassPrice.HasValue) prices.Add(flight.FirstClassPrice.Value);
         flight.Price = prices.Any() ? prices.Min() : 0;
 
-        if (flight.LogoUpload != null)
-        {
-            var fileName = Path.GetFileName(flight.LogoUpload.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            
-            var filePath = Path.Combine(uploads, uniqueFileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await flight.LogoUpload.CopyToAsync(stream);
-            }
-            flight.Logo = "/images/uploads/" + uniqueFileName;
-            ModelState.Remove("Logo");
-        }
-
-        
-        if (flight.MainImageUpload != null)
-        {
-            var fileName = Path.GetFileName(flight.MainImageUpload.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            
-            var filePath = Path.Combine(uploads, uniqueFileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await flight.MainImageUpload.CopyToAsync(stream);
-            }
-            flight.MainImage = "/images/uploads/" + uniqueFileName;
-        }
-
-      
-        var galleryPaths = new List<string>();
-        
-      
-        if (!string.IsNullOrEmpty(flight.GalleryImages))
-        {
-            try 
-            {
-                var existing = System.Text.Json.JsonSerializer.Deserialize<List<string>>(flight.GalleryImages);
-                if (existing != null) galleryPaths.AddRange(existing);
-            } 
-            catch { }
-        }
-
-      
+        // Galeria atual (hidden) menos as imagens marcadas para exclusão.
+        var galleryPaths = ReadGalleryPaths(flight.GalleryImages);
         if (flight.ImagesToDelete != null && flight.ImagesToDelete.Count > 0)
         {
             foreach (var imgToDelete in flight.ImagesToDelete)
             {
                 galleryPaths.Remove(imgToDelete);
-                
             }
         }
 
-      
-        if (flight.GalleryImagesUpload != null && flight.GalleryImagesUpload.Count > 0)
+        // Valida todos os uploads antes de gravar qualquer byte em disco.
+        var uploadsToSave = new List<(IFormFile File, string CanonicalExt)>();
+        AddValidatedUpload(flight.LogoUpload, "LogoUpload", uploadsToSave, ModelState, out var logoExt);
+        AddValidatedUpload(flight.MainImageUpload, "MainImageUpload", uploadsToSave, ModelState, out var mainExt);
+
+        var galleryFiles = flight.GalleryImagesUpload ?? new List<IFormFile>();
+        if (galleryFiles.Count > 0)
         {
-             
-            if (galleryPaths.Count + flight.GalleryImagesUpload.Count > 7)
+            if (galleryPaths.Count + galleryFiles.Count > 7)
             {
                 ModelState.AddModelError("GalleryImagesUpload", "Total gallery images cannot exceed 7. Please delete more images or upload fewer.");
             }
             else
             {
-                var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-                if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-
-                foreach (var file in flight.GalleryImagesUpload)
+                for (var i = 0; i < galleryFiles.Count; i++)
                 {
-                    var fileName = Path.GetFileName(file.FileName);
-                    var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-                    var filePath = Path.Combine(uploads, uniqueFileName);
-                    
-                    using (var stream = new FileStream(filePath, FileMode.Create))
+                    if (!ImageUploadValidator.TryValidateImage(galleryFiles[i], out var ext, out var error))
                     {
-                        await file.CopyToAsync(stream);
+                        ModelState.AddModelError("GalleryImagesUpload", $"Imagem {i + 1} da galeria: {error}");
                     }
-                    galleryPaths.Add("/images/uploads/" + uniqueFileName);
+                    else
+                    {
+                        uploadsToSave.Add((galleryFiles[i], ext));
+                    }
                 }
             }
         }
-        
-      
-        if (ModelState.IsValid)
+
+        if (logoExt != null)
         {
-             flight.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
+            ModelState.Remove("Logo");
         }
 
         if (ModelState.IsValid)
         {
+            var oldLogo = flight.Logo;
+            var oldMainImage = flight.MainImage;
+            var oldGallery = flight.GalleryImages;
+
+            var saved = await ImageUploadValidator.SaveValidatedImagesAsync(uploadsToSave, UploadsPath);
+            if (!saved.Success)
+            {
+                ModelState.AddModelError(string.Empty, saved.Error ?? "Falha ao salvar as imagens.");
+                return View("EditFlight", flight);
+            }
+
+            var index = 0;
+            if (logoExt != null) flight.Logo = saved.RelativePaths[index++];
+            if (mainExt != null) flight.MainImage = saved.RelativePaths[index++];
+            for (var i = 0; i < galleryFiles.Count; i++)
+            {
+                galleryPaths.Add(saved.RelativePaths[index++]);
+            }
+            flight.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
+
             try
             {
                 _context.Update(flight);
                 await _context.SaveChangesAsync();
+                return RedirectToAction(nameof(GestaoViagens));
             }
             catch (DbUpdateConcurrencyException)
             {
+                ImageUploadValidator.DeleteUploadedImages(saved.RelativePaths, UploadsPath);
                 if (!await _context.Flights.AnyAsync(e => e.Id == id))
                 {
                     return NotFound();
                 }
                 throw;
             }
-            return RedirectToAction(nameof(GestaoViagens));
+            catch (DbUpdateException)
+            {
+                _context.Entry(flight).State = EntityState.Detached;
+                ImageUploadValidator.DeleteUploadedImages(saved.RelativePaths, UploadsPath);
+                flight.Logo = oldLogo;
+                flight.MainImage = oldMainImage;
+                flight.GalleryImages = oldGallery;
+                ModelState.AddModelError(string.Empty, "Não foi possível salvar o voo. Tente novamente.");
+            }
         }
-        return View(flight);
+
+        return View("EditFlight", flight);
     }
 
     
@@ -866,33 +900,8 @@ public class AdminController : Controller
         }
 
       
-        if (hotel.MainImageUpload != null)
-        {
-            var fileName = Path.GetFileName(hotel.MainImageUpload.FileName);
-            var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
-            
-            var filePath = Path.Combine(uploads, uniqueFileName);
-            using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await hotel.MainImageUpload.CopyToAsync(stream);
-            }
-            hotel.MainImage = "/images/uploads/" + uniqueFileName;
-        }
-
-        
-        var galleryPaths = new List<string>();
-        if (!string.IsNullOrEmpty(hotel.GalleryImages))
-        {
-            try 
-            {
-                var existing = System.Text.Json.JsonSerializer.Deserialize<List<string>>(hotel.GalleryImages);
-                if (existing != null) galleryPaths.AddRange(existing);
-            } 
-            catch { }
-        }
-
+        // Galeria atual (hidden) menos as imagens marcadas para exclusão.
+        var galleryPaths = ReadGalleryPaths(hotel.GalleryImages);
         if (hotel.ImagesToDelete != null && hotel.ImagesToDelete.Count > 0)
         {
             foreach (var imgToDelete in hotel.ImagesToDelete)
@@ -901,43 +910,78 @@ public class AdminController : Controller
             }
         }
 
-        if (hotel.GalleryImagesUpload != null && hotel.GalleryImagesUpload.Count > 0)
-        {
-            var uploads = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot/images/uploads");
-            if (!Directory.Exists(uploads)) Directory.CreateDirectory(uploads);
+        // Valida todos os uploads antes de gravar qualquer byte em disco.
+        var uploadsToSave = new List<(IFormFile File, string CanonicalExt)>();
+        AddValidatedUpload(hotel.MainImageUpload, "MainImageUpload", uploadsToSave, ModelState, out var mainExt);
 
-            foreach (var file in hotel.GalleryImagesUpload)
+        var galleryFiles = hotel.GalleryImagesUpload ?? new List<IFormFile>();
+        if (galleryFiles.Count > 0)
+        {
+            if (galleryPaths.Count + galleryFiles.Count > 7)
             {
-                var fileName = Path.GetFileName(file.FileName);
-                var uniqueFileName = Guid.NewGuid().ToString() + "_" + fileName;
-                var filePath = Path.Combine(uploads, uniqueFileName);
-                
-                using (var stream = new FileStream(filePath, FileMode.Create))
+                ModelState.AddModelError("GalleryImagesUpload", "Total gallery images cannot exceed 7. Please delete more images or upload fewer.");
+            }
+            else
+            {
+                for (var i = 0; i < galleryFiles.Count; i++)
                 {
-                    await file.CopyToAsync(stream);
+                    if (!ImageUploadValidator.TryValidateImage(galleryFiles[i], out var ext, out var error))
+                    {
+                        ModelState.AddModelError("GalleryImagesUpload", $"Imagem {i + 1} da galeria: {error}");
+                    }
+                    else
+                    {
+                        uploadsToSave.Add((galleryFiles[i], ext));
+                    }
                 }
-                galleryPaths.Add("/images/uploads/" + uniqueFileName);
             }
         }
-        hotel.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
 
         if (ModelState.IsValid)
         {
+            var oldMainImage = hotel.MainImage;
+            var oldGallery = hotel.GalleryImages;
+
+            var saved = await ImageUploadValidator.SaveValidatedImagesAsync(uploadsToSave, UploadsPath);
+            if (!saved.Success)
+            {
+                ModelState.AddModelError(string.Empty, saved.Error ?? "Falha ao salvar as imagens.");
+                return View("EditHotel", hotel);
+            }
+
+            var index = 0;
+            if (mainExt != null) hotel.MainImage = saved.RelativePaths[index++];
+            for (var i = 0; i < galleryFiles.Count; i++)
+            {
+                galleryPaths.Add(saved.RelativePaths[index++]);
+            }
+            hotel.GalleryImages = System.Text.Json.JsonSerializer.Serialize(galleryPaths);
+
             try
             {
                 _context.Update(hotel);
                 await _context.SaveChangesAsync();
+                return RedirectToAction(nameof(GestaoHospedagens));
             }
             catch (DbUpdateConcurrencyException)
             {
+                ImageUploadValidator.DeleteUploadedImages(saved.RelativePaths, UploadsPath);
                 if (!_context.Hotels.Any(e => e.Id == id))
                 {
                     return NotFound();
                 }
                 throw;
             }
-            return RedirectToAction(nameof(GestaoHospedagens));
+            catch (DbUpdateException)
+            {
+                _context.Entry(hotel).State = EntityState.Detached;
+                ImageUploadValidator.DeleteUploadedImages(saved.RelativePaths, UploadsPath);
+                hotel.MainImage = oldMainImage;
+                hotel.GalleryImages = oldGallery;
+                ModelState.AddModelError(string.Empty, "Não foi possível salvar o hotel. Tente novamente.");
+            }
         }
-        return View(hotel);
+
+        return View("EditHotel", hotel);
     }
 }
