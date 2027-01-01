@@ -214,16 +214,6 @@
             <section class="flight-section" aria-labelledby="hotel-search-results-title">
                 <div class="flight-section-heading">
                     <h2 id="hotel-search-results-title">Com base na sua busca@(string.IsNullOrWhiteSpace(searchLocation) ? "" : $" em {searchLocation}")</h2>
-<div class="hotel-search-alert">
-    @if (TempData["Error"] is string errorMessage)
-    {
-        <div class="alert alert-danger" role="alert"><i class="fas fa-circle-exclamation"></i> @errorMessage</div>
-    }
-    @if (TempData["Success"] is string successMessage)
-    {
-        <div class="alert alert-success" role="status"><i class="fas fa-circle-check"></i> @successMessage</div>
-    }
-</div>
 <div class="carousel-controls"><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="-1" aria-label="Hospedagens anteriores"><i class="fas fa-chevron-left"></i></button><button type="button" class="carousel-arrow" data-hotel-carousel="hotel-search-results" data-direction="1" aria-label="Próximas hospedagens"><i class="fas fa-chevron-right"></i></button></div>
                 </div>
                 @if (Model.Any())
