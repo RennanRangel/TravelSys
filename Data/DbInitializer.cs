@@ -231,6 +231,35 @@ public static class DbInitializer
                 INSERT IGNORE INTO Administrators (Id)
                 SELECT Id FROM AspNetUsers WHERE Role = 1 OR Role = 2");
 
+            await ExecuteManual(conn, @"
+                CREATE TABLE IF NOT EXISTS FlightDateCapacities (
+                    FlightId INT NOT NULL,
+                    TravelDate DATE NOT NULL,
+                    ReservedPassengers INT NOT NULL DEFAULT 0,
+                    ReservedPets INT NOT NULL DEFAULT 0,
+                    PRIMARY KEY (FlightId, TravelDate),
+                    CONSTRAINT FK_FlightDateCapacities_Flights_FlightId FOREIGN KEY (FlightId) REFERENCES Flights (Id) ON DELETE CASCADE
+                );");
+
+            // Backfill idempotente: recalcula os contadores a partir das reservas existentes.
+            // Ida e volta entram como origens separadas; se caírem na mesma data, os valores somam.
+            await ExecuteManual(conn, @"
+                INSERT INTO FlightDateCapacities (FlightId, TravelDate, ReservedPassengers, ReservedPets)
+                SELECT FlightId, TravelDate, SUM(PassengerCount), SUM(PetCount)
+                FROM (
+                    SELECT FlightId, DATE(TravelDate) AS TravelDate, PassengerCount, PetCount
+                    FROM Bookings
+                    WHERE TravelDate IS NOT NULL AND (Status IS NULL OR Status <> 'Cancelled')
+                    UNION ALL
+                    SELECT FlightId, DATE(ReturnTravelDate) AS TravelDate, PassengerCount, PetCount
+                    FROM Bookings
+                    WHERE ReturnTravelDate IS NOT NULL AND (Status IS NULL OR Status <> 'Cancelled')
+                ) AS consumed
+                GROUP BY FlightId, TravelDate
+                ON DUPLICATE KEY UPDATE
+                    ReservedPassengers = VALUES(ReservedPassengers),
+                    ReservedPets = VALUES(ReservedPets);");
+
         }
         catch (Exception ex)
         {
