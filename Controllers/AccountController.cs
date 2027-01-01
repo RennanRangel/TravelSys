@@ -1,3 +1,4 @@
+using System.Data;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
@@ -398,10 +399,53 @@ public class AccountController : Controller
         if (booking.UserId != user.Id && booking.UserEmail != user.Email)
             return Json(new { success = false, message = "Unauthorized" });
 
+        var consumedDates = new List<DateTime>();
+        if (booking.TravelDate.HasValue) consumedDates.Add(booking.TravelDate.Value.Date);
+        if (booking.ReturnTravelDate.HasValue) consumedDates.Add(booking.ReturnTravelDate.Value.Date);
+
+        var passengers = Math.Max(0, booking.PassengerCount);
+        var pets = Math.Max(0, booking.PetCount);
+
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        foreach (var consumedDate in consumedDates)
+        {
+            await DecrementFlightDateCapacityAsync(_context, booking.FlightId, consumedDate, passengers, pets);
+        }
+
         _context.Bookings.Remove(booking);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Json(new { success = true });
+    }
+
+    private static async Task DecrementFlightDateCapacityAsync(
+        ApplicationDbContext context,
+        int flightId,
+        DateTime travelDate,
+        int passengers,
+        int pets)
+    {
+        var date = travelDate.Date;
+        var isMySql = string.Equals(context.Database.ProviderName, "Pomelo.EntityFrameworkCore.MySql", StringComparison.OrdinalIgnoreCase);
+
+        if (isMySql)
+        {
+            await context.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE FlightDateCapacities
+                SET ReservedPassengers = GREATEST(0, ReservedPassengers - {passengers}),
+                    ReservedPets = GREATEST(0, ReservedPets - {pets})
+                WHERE FlightId = {flightId} AND TravelDate = {date}");
+        }
+        else
+        {
+            // SQLite (testes automatizados) não possui GREATEST; MAX(a, b) escalar tem o mesmo piso em 0.
+            await context.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE FlightDateCapacities
+                SET ReservedPassengers = MAX(0, ReservedPassengers - {passengers}),
+                    ReservedPets = MAX(0, ReservedPets - {pets})
+                WHERE FlightId = {flightId} AND TravelDate = {date}");
+        }
     }
 
     [Authorize]
