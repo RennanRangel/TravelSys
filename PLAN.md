@@ -444,9 +444,9 @@ Modelo de task - copie e preencha:
 - **Origem:** requisitos de acessibilidade e performance para listing page. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-25 - PM definir critérios de aceite e priorizar tasks 20-24
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
-- **Branch:** `feature/TASK-25-refinamento-backlog` (a partir de `developer`, PR para `developer`; substitui a previsão anterior de editar `developer` diretamente)
+- **Branch:** `feature/TASK-25-refinamento-backlog` (integrada em `developer` via PR #28, merge `d31cd2f`; a partir de `developer`, PR para `developer`; substitui a previsão anterior de editar `developer` diretamente)
 - **Escopo permitido:** revisão de `PLAN.md`, definição/validação de critérios de aceite das TASK-20 a TASK-24, priorização e documentação de dependências; registro curto em `TEST.md`.
 - **Fora de escopo:** implementação técnica, código, views, controllers, CSS, JS (caberá ao Coder nas TASK-20..24); pareceres de QA/Security.
 - **Critérios de aceite:**
