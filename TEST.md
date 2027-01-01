@@ -356,3 +356,60 @@
 - **Observações não bloqueantes:** registradas em `QA.md` (redação de TASK-21/TASK-23; redundância do critério de consolidação de textos duplicados já removidos pela TASK-21).
 - **Limitação:** task de planejamento; não houve execução da aplicação nem auditoria axe/Lighthouse — essas evidências pertencem às TASK-20 a TASK-24.
 - **Parecer:** `Aprovado` — `Dentro do Escopo` (detalhes em `QA.md`). TASK-25 segue para `Em Revisão`; Security e aprovação manual pendentes. Sem merge.
+
+## TASK-20 — Desenvolvimento (Developers) — filtros avançados na listing de hotéis
+
+- **Data:** 2027-01-01
+- **Task / Branch:** `feature/TASK-20-filtros-hoteis` (PR #31 para `developer`, commit de código `6694655`; docs em commit próprio). Não integrada.
+- **Natureza:** implementação executada por Developers. **Pareceres de QA e Security não emitidos nesta etapa.**
+- **Arquivos alterados:** `Controllers/HotelsController.cs` (somente action `Listing`), `Views/Hotels/Listing.cshtml` (sidebar `#filterForm`, tabs de categoria, link "Limpar filtros", paginação), `wwwroot/css/Hotels/hotel-listing.css` (somente visibilidade de sidebar/tabs/toggle) e novo `Models/Hotels/HotelListingViewModel.cs`. Nenhuma alteração de schema/modelo/migrations/JS/testes rastreados.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` → `0 Aviso(s), 0 Erro(s)`.
+- **Ambiente da evidência HTTP:** app ASP.NET Core real (`dotnet run --no-build --urls http://127.0.0.1:5190`) contra uma instância MySQL 8.0.44 temporária e isolada (`127.0.0.1:3307`, datadir em pasta temporária, banco `travel_t20` criado com o schema do `ApplicationDbContext` via `EnsureCreated` e descartado ao final). O banco do projeto não foi acessado nem alterado. Usuário comum criado via `POST /Account/Signup` e autenticado via `POST /Account/Login` com token antiforgery. Requisições HTTP reais em `GET /Hotels/Listing` com todas as páginas necessárias coletadas por script. A execução em SQLite (`WebApplicationFactory`) foi descartada por limitação do provider com `ORDER BY` em `decimal`; a evidência usa o MySQL alvo.
+- **Massa controlada (40 hotéis):** IDs 1–15 com `Stars` 5/4/3/nulo, `Type` Hotel/Resort/Motel/Apartment/Villa, preços de 45 a 1500 (incluindo limites 200, 300, 400) e `Amenities` em pt-BR (`Wi-Fi`, `Piscina`, `Academia`, `Estacionamento`, `Ar-condicionado`, `Café da manhã`), em inglês legado (`wifi`, `pool`, `fitness`, `parking`, `air-conditioned`, `breakfast`, `Internet`, `Gym`), em caixa alta (`PISCINA, CAFÉ DA MANHÃ`) e nulos/vazios (IDs 8 e 9). IDs 16–40: 25 hotéis em `Lote City`, `Stars=3`, preços 101–125 e comodidades `Wi-Fi`/`Piscina` ou `Internet`/`Pool` (mais ID 15 em `Lote City`, total 26 no filtro de paginação).
+
+### Cenários HTTP executados (25/25 aprovados)
+
+Os IDs abaixo são os IDs dos hotéis retornados na ordem em que aparecem na página; a comparação com o conjunto esperado foi feita por igualdade de conjuntos para filtros e por sequência para paginação. Todas as requisições retornaram HTTP 200.
+
+| Cenário | URL | Status | Qtd. | IDs retornados (ordem da página) |
+|---|---|---:|---:|---|
+| stars=5 | `/Hotels/Listing?stars=5` | 200 | 6 | 8, 1, 10, 14, 2, 12 |
+| stars=4&stars=5 (OR) | `/Hotels/Listing?stars=4&stars=5` | 200 | 10 | 13, 3, 4, 9, 8, 1, 10, 14, 2, 12 |
+| stars inválidos ignorados | `/Hotels/Listing?stars=abc&stars=0&stars=6` | 200 | 40 | 11, 16–40, 5, 6, 7, 13, 3, 4, 9, 8, 15, 1, 10, 14, 2, 12 |
+| min=200&max=400 inclusivo | `/Hotels/Listing?minPrice=200&maxPrice=400` | 200 | 6 | 6, 7, 13, 3, 4, 9 |
+| somente min=300 | `/Hotels/Listing?minPrice=300` | 200 | 10 | 3, 4, 9, 8, 15, 1, 10, 14, 2, 12 |
+| somente max=200 | `/Hotels/Listing?maxPrice=200` | 200 | 28 | 11, 16–40, 5, 6 |
+| min>max normalizado por troca | `/Hotels/Listing?minPrice=400&maxPrice=200` | 200 | 6 | 6, 7, 13, 3, 4, 9 |
+| preços não numéricos ignorados | `/Hotels/Listing?minPrice=abc&maxPrice=xyz` | 200 | 40 | todos os 40 hotéis |
+| amenities=piscina&wifi (AND, sinônimos) | `/Hotels/Listing?amenities=piscina&amenities=wifi` | 200 | 31 | 16–40, 7, 3, 15, 1, 2, 12 |
+| amenities=academia&cafe-da-manha | `/Hotels/Listing?amenities=academia&amenities=cafe-da-manha` | 200 | 2 | 1, 2 |
+| amenities=ar-condicionado&estacionamento | `/Hotels/Listing?amenities=ar-condicionado&amenities=estacionamento` | 200 | 2 | 1, 2 |
+| amenities desconhecida ignorada | `/Hotels/Listing?amenities=spa` | 200 | 40 | todos os 40 hotéis |
+| location contains case-insensitive | `/Hotels/Listing?location=rio` | 200 | 4 | 7, 1, 14, 2 |
+| location em branco ignorado | `/Hotels/Listing?location=%20%20` | 200 | 40 | todos os 40 hotéis |
+| propertyType=Resort | `/Hotels/Listing?propertyType=Resort` | 200 | 2 | 2, 12 |
+| grupos combinados AND | `/Hotels/Listing?stars=5&amenities=wifi&maxPrice=600&location=rio` | 200 | 1 | 1 |
+| paginação filtrada p1 | `/Hotels/Listing?stars=3&amenities=wifi&minPrice=100&maxPrice=1000&location=Lote&sortOrder=price_desc&checkIn=2027-02-01&checkOut=2027-02-05&guests=3&pageNumber=1` | 200 | 24 | 15, 40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18 (total 26) |
+| paginação filtrada p2 (link preserva parâmetros) | `/Hotels/Listing?location=Lote&checkIn=2027-02-01&checkOut=2027-02-05&guests=3&minPrice=100&maxPrice=1000&stars=3&amenities=wifi&sortOrder=price_desc&pageNumber=2` | 200 | 2 | 17, 16 (total 26) |
+| pageNumber=0 → 1 | `/Hotels/Listing?stars=3&amenities=wifi&minPrice=100&maxPrice=1000&location=Lote&sortOrder=price_desc&pageNumber=0` | 200 | 24 | página ativa 1; mesmos IDs da p1 |
+| pageNumber=-7 → 1 | `/Hotels/Listing?stars=3&amenities=wifi&minPrice=100&maxPrice=1000&location=Lote&sortOrder=price_desc&pageNumber=-7` | 200 | 24 | página ativa 1; mesmos IDs da p1 |
+| pageNumber=999 → última | `/Hotels/Listing?stars=3&amenities=wifi&minPrice=100&maxPrice=1000&location=Lote&sortOrder=price_desc&pageNumber=999` | 200 | 2 | página ativa 2; IDs 17, 16 |
+| controles refletem URL + Limpar filtros com sortOrder | `/Hotels/Listing?propertyType=Hotel&location=Gramado&minPrice=200&maxPrice=400&stars=4&amenities=piscina&sortOrder=price_desc&checkIn=2027-02-01&checkOut=2027-02-05&guests=2` | 200 | 0 | cenário de controles/links (combinação sem hotéis na massa): `stars=4` marcado, `stars=5` desmarcado, `amenities=piscina` marcado, `amenities=wifi` desmarcado, sliders 200/400, hiddens `sortOrder=price_desc`, `checkIn`, `checkOut`, `guests=2`; link "Limpar filtros" = `/Hotels/Listing?sortOrder=price_desc` |
+| sem filtros (todos participam) | `/Hotels/Listing` | 200 | 24 | primeira página (24 de 40), sem "Limpar filtros"; link de "Limpar filtros" com filtros sem `sortOrder` = `/Hotels/Listing` |
+| links de categoria preservam estado | `/Hotels/Listing?location=Gramado&propertyType=Resort&checkIn=2027-02-01&checkOut=2027-02-05&guests=2&minPrice=200&maxPrice=400&stars=4&amenities=piscina&sortOrder=price_desc` | 200 | 0 | link da tab Resorts gera `propertyType=Resort` sem `pageNumber`; link da tab Hotéis (ativa) remove `propertyType`; ambos preservam `stars`, `amenities`, preços, `location`, `sortOrder`, `checkIn`, `checkOut`, `guests` |
+| parâmetros inválidos + reflexão codificada | `/Hotels/Listing?pageNumber=999999999999999999999999&minPrice=1e999&maxPrice=--&stars=abc&amenities=foo&guests=abc` (+ `propertyType`/`location`/`sortOrder`/`checkIn`/`checkOut` inválidos com `<script>`) | 200 | 0 | sem HTTP 500; payload refletido como `&lt;script&gt;alert(1)&lt;/script&gt;`, sem `<script>alert(1)</script>` no HTML |
+
+### Outras verificações registradas
+
+- **Autorização:** `GET /Hotels/Listing?stars=5` sem sessão retorna `302` com `Location` para `/Account/Login` (`[Authorize]` mantido).
+- **Link de página 2:** comparação dos parâmetros de query (exceto `pageNumber`) entre a URL original e o `href` do link de página 2: conjuntos idênticos, alterando somente `pageNumber` para 2. Os links de anterior/números/próxima usam o mesmo construtor.
+- **Links de `Details`:** no HTML da página filtrada, os cards repassam `checkIn=2027-02-01`, `checkOut=2027-02-05` e `guests=3` (via `_HotelListingCard.cshtml`, arquivo não editado).
+- **Markup do formulário:** `#filterForm` com `method="get"` e `action="/Hotels/Listing"`; 5 checkboxes `name="stars"` (1–5); 6 checkboxes `name="amenities"` (`wifi`, `estacionamento`, `ar-condicionado`, `piscina`, `academia`, `cafe-da-manha`) com título "Comodidades e benefícios"; ausência de `name="freebies"` e `name="rating"`; presença de `#listingSidebar`, `#btnToggleFilters` (`type="button"`), `.category-tabs-bar` sem `onclick` e tabs como links GET reais.
+- **CSS (somente visibilidade):** regra geral não oculta mais `.category-tabs-bar` nem `.listing-sidebar`; `@media (min-width: 1024px)` exibe `.listing-page .listing-sidebar` como `block` e oculta `#btnToggleFilters`; abaixo de 1024px a sidebar permanece controlada por `.listing-sidebar.open` (classe alternada pelo JS existente, não editado).
+- **Observação de UX (fora do escopo de correção):** os sliders mantêm os defaults 50–1200; ao submeter o formulário sem ajustá-los, o GET envia `minPrice=50&maxPrice=1200`, comportamento já existente na listing original.
+
+### Limitações
+
+- Não houve inspeção visual em navegador real (viewport 1024px/390px, clique no toggle, layout dos sliders). A visibilidade foi verificada por análise das regras CSS aplicadas e por asserts sobre o HTML/CSS entregue; a validação visual e de acessibilidade cabe a QA/TASK-24.
+- Não foram executados os testes automatizados rastrados de `Tests/` nesta evidência (nenhum teste rastreado foi alterado); o harness temporário criado em `Tests/` para a tentativa em SQLite foi removido antes do commit.
+- **Pareceres:** QA e Security não avaliados nesta entrega; aprovação e merge pendentes.

@@ -350,9 +350,9 @@ Modelo de task - copie e preencha:
 - Se `Hotel.Reviews` estiver zerado em todos os registros, "Popularidade" empata e cai no desempate (`Rating` desc, `Id` asc) — comportamento esperado e documentado.
 
 ## TASK-20 - Implementar filtros avançados na listing de hotéis
-- **Status:** `A Fazer`
+- **Status:** `Em Teste`
 - **Prioridade:** Alta (1º na ordem de execução)
-- **Branch:** `feature/TASK-20-filtros-hoteis` (a criar, a partir de `developer`)
+- **Branch:** `feature/TASK-20-filtros-hoteis` (PR #31 aberto para `developer`, commit `6694655` + docs, não integrada)
 - **Depende de:** — (pré-requisito de TASK-21, TASK-22, TASK-23 e TASK-24). **Libera:** TASK-21, TASK-22.
 - **Escopo permitido:** `Controllers/HotelsController.cs` (somente action `Listing`: parsing/normalização dos parâmetros e montagem da query de filtros), `Views/Hotels/Listing.cshtml` (sidebar `#filterForm`, tabs de categoria, link "Limpar filtros" e links de paginação), `wwwroot/css/Hotels/hotel-listing.css` (somente regras que ocultam/exibem sidebar, tabs e toggle de filtros), `Models/Hotels/HotelListingViewModel.cs` (novo, opcional).
 - **Fora de escopo:** ordenação (TASK-22), atualização assíncrona/partial/estados loading-error-empty (TASK-21/23), acessibilidade/performance (TASK-24), `wwwroot/js/Hotels/hotel-listing.js`, `_Header.cshtml`, `_Layout.cshtml`, `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/`, banco, controllers de voo/admin e JS de pagamento.
@@ -368,6 +368,7 @@ Modelo de task - copie e preencha:
   - [ ] **Sem mudança de schema:** `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/` e banco intactos; nenhum campo novo; nenhuma alteração nos arquivos reservados às TASK-21..24 (ver matriz de propriedade).
   - [ ] **Build:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros e 0 avisos.
   - [ ] **Evidência de teste:** cenários com massa controlada (hotéis com `Stars` 3, 4, 5 e nulo; preços variados; `Amenities` em pt-BR e valores legados em inglês) exercitados via HTTP e registrados em `TEST.md` (URL, status, IDs/quantidade retornados).
+- **Validação (Developers - 2027-01-01):** implementação no PR #31 (https://github.com/RennanRangel/TravelSys/pull/31), commit `6694655`. `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos. Evidência HTTP com 40 hotéis controlados em MySQL 8 temporário isolado (porta 3307, banco `travel_t20` descartável; nenhum dado do banco do projeto tocado): 25 cenários aprovados, registrados em `TEST.md`. Sem alteração de schema ou de arquivos fora do escopo. Pareceres de QA e Security pendentes.
 - **Origem:** requisito de melhoria da listing page para permitir refinar resultados. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-21 - Melhorar grid responsivo com estados loading e error na listing
