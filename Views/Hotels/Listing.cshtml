@@ -2,10 +2,11 @@
 @using System.Linq
 @{
     ViewData["Title"] = "Hotéis - Travel";
-    var currentType = ViewData["CurrentType"] as string;
+    var filters = ViewData["Filters"] as ProjetoHotelAviao.Models.HotelListingViewModel ?? new ProjetoHotelAviao.Models.HotelListingViewModel();
+    var currentType = filters.PropertyType;
     var recommendedHotels = ViewData["RecommendedHotels"] as List<ProjetoHotelAviao.Models.Hotel> ?? new List<ProjetoHotelAviao.Models.Hotel>();
     var affordableHotels = ViewData["AffordableHotels"] as List<ProjetoHotelAviao.Models.Hotel> ?? new List<ProjetoHotelAviao.Models.Hotel>();
-    var searchLocation = ViewData["CurrentLocation"] as string;
+    var searchLocation = filters.Location;
 }
 
 @section Styles {
@@ -18,29 +19,29 @@
     
     <div class="category-tabs-bar">
         <div class="category-tabs-scroll">
-            <a href="#" onclick="applyPropertyType('Hotel'); return false;" class="cat-tab @(currentType == "Hotel" ? "active" : "")">
+            <a href="@filters.BuildCategoryUrl("Hotel")" class="cat-tab @(currentType == "Hotel" ? "active" : "")">
                 <i class="fas fa-hotel"></i>
                 <span>Hotéis</span>
             </a>
-            <a href="#" onclick="applyPropertyType('Resort'); return false;" class="cat-tab @(currentType == "Resort" ? "active" : "")">
+            <a href="@filters.BuildCategoryUrl("Resort")" class="cat-tab @(currentType == "Resort" ? "active" : "")">
                 <i class="fas fa-umbrella-beach"></i>
                 <span>Resorts</span>
             </a>
-            <a href="#" onclick="applyPropertyType('Motel'); return false;" class="cat-tab @(currentType == "Motel" ? "active" : "")">
+            <a href="@filters.BuildCategoryUrl("Motel")" class="cat-tab @(currentType == "Motel" ? "active" : "")">
                 <i class="fas fa-bed"></i>
                 <span>Motéis</span>
             </a>
-            <a href="#" onclick="applyPropertyType('Apartment'); return false;" class="cat-tab @(currentType == "Apartment" ? "active" : "")">
+            <a href="@filters.BuildCategoryUrl("Apartment")" class="cat-tab @(currentType == "Apartment" ? "active" : "")">
                 <i class="fas fa-building"></i>
                 <span>Apartamentos</span>
             </a>
-            <a href="#" onclick="applyPropertyType('Villa'); return false;" class="cat-tab @(currentType == "Villa" ? "active" : "")">
+            <a href="@filters.BuildCategoryUrl("Villa")" class="cat-tab @(currentType == "Villa" ? "active" : "")">
                 <i class="fas fa-home"></i>
                 <span>Villas</span>
             </a>
         </div>
         <div class="filter-pills">
-            <button class="filter-pill" id="btnToggleFilters">
+            <button type="button" class="filter-pill" id="btnToggleFilters">
                 <i class="fas fa-sliders-h"></i> Filtros
             </button>
             <div class="price-display-toggle">
@@ -60,14 +61,27 @@
         <aside class="listing-sidebar" id="listingSidebar">
             <h3 class="sidebar-title">Filtros</h3>
             <form asp-action="Listing" method="get" id="filterForm">
-                @if (ViewData["CurrentLocation"] != null)
+                @if (filters.Location != null)
                 {
-                    <input type="hidden" name="location" value="@ViewData["CurrentLocation"]" />
+                    <input type="hidden" name="location" value="@filters.Location" />
                 }
                 <input type="hidden" name="propertyType" id="propertyTypeInput" value="@currentType" />
-                <input type="hidden" name="checkIn" value="@ViewData["CheckIn"]" />
-                <input type="hidden" name="checkOut" value="@ViewData["CheckOut"]" />
-                <input type="hidden" name="guests" value="@ViewData["Guests"]" />
+                @if (filters.CheckIn != null)
+                {
+                    <input type="hidden" name="checkIn" value="@filters.CheckIn" />
+                }
+                @if (filters.CheckOut != null)
+                {
+                    <input type="hidden" name="checkOut" value="@filters.CheckOut" />
+                }
+                @if (filters.HasGuestsParameter)
+                {
+                    <input type="hidden" name="guests" value="@filters.Guests" />
+                }
+                @if (filters.SortOrder != null)
+                {
+                    <input type="hidden" name="sortOrder" value="@filters.SortOrder" />
+                }
 
                 
                 <div class="filter-section">
@@ -77,107 +91,68 @@
                     </div>
                     <div class="filter-content">
                         <div class="price-range">
-                            <input type="range" name="minPrice" min="50" max="1200" value="@(ViewData["MinPrice"] ?? 50)" class="range-slider">
-                            <input type="range" name="maxPrice" min="50" max="1200" value="@(ViewData["MaxPrice"] ?? 1200)" class="range-slider">
+                            <input type="range" name="minPrice" min="@filters.SliderMinText" max="@filters.SliderMaxText" value="@filters.MinPriceValueText" class="range-slider">
+                            <input type="range" name="maxPrice" min="@filters.SliderMinText" max="@filters.SliderMaxText" value="@filters.MaxPriceValueText" class="range-slider">
                         </div>
                         <div class="price-labels">
-                            <span>$@(ViewData["MinPrice"] ?? 50)</span>
-                            <span>$@(ViewData["MaxPrice"] ?? 1200)</span>
+                            <span>$@filters.MinPriceValueText</span>
+                            <span>$@filters.MaxPriceValueText</span>
                         </div>
                     </div>
                 </div>
 
                 
-                <div class="filter-section">
-                    <div class="filter-header">
-                        <h4>Benefícios</h4>
-                        <i class="fas fa-chevron-up"></i>
-                    </div>
-                    <div class="filter-content">
-                        @{
-                            var selectedFreebies = ViewData["SelectedFreebies"] as string[] ?? new string[0];
-                        }
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="freebies" value="Free breakfast" @(selectedFreebies.Contains("Free breakfast") ? "checked" : "")>
-                            <span>Café da manhã grátis</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="freebies" value="Free parking" @(selectedFreebies.Contains("Free parking") ? "checked" : "")>
-                            <span>Estacionamento grátis</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="freebies" value="Free internet" @(selectedFreebies.Contains("Free internet") ? "checked" : "")>
-                            <span>Wi-Fi grátis</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="freebies" value="Free cancellation" @(selectedFreebies.Contains("Free cancellation") ? "checked" : "")>
-                            <span>Cancelamento grátis</span>
-                        </label>
-                    </div>
-                </div>
-
-                
-                <div class="filter-section">
-                    <div class="filter-header">
-                        <h4>Comodidades</h4>
-                        <i class="fas fa-chevron-up"></i>
-                    </div>
-                    <div class="filter-content">
-                        @{
-                            var selectedAmenities = ViewData["SelectedAmenities"] as string[] ?? new string[0];
-                        }
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="amenities" value="24hr front desk" @(selectedAmenities.Contains("24hr front desk") ? "checked" : "")>
-                            <span>Recepção 24h</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="amenities" value="Air-conditioned" @(selectedAmenities.Contains("Air-conditioned") ? "checked" : "")>
-                            <span>Ar-condicionado</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="amenities" value="Fitness" @(selectedAmenities.Contains("Fitness") ? "checked" : "")>
-                            <span>Academia</span>
-                        </label>
-                        <label class="checkbox-option">
-                            <input type="checkbox" name="amenities" value="Pool" @(selectedAmenities.Contains("Pool") ? "checked" : "")>
-                            <span>Piscina</span>
-                        </label>
-                    </div>
-                </div>
-
                 <div class="filter-section">
                     <div class="filter-header">
                         <h4>Estrelas</h4>
                         <i class="fas fa-chevron-up"></i>
                     </div>
                     <div class="filter-content">
-                        @{
-                            var selectedStars = ViewData["SelectedStars"] as int[] ?? new int[0];
-                        }
                         <label class="checkbox-option">
-                            <input type="checkbox" name="rating" value="1" @(selectedStars.Contains(1) ? "checked" : "")>
-                            <span>1 Estrella</span>
+                            <input type="checkbox" name="stars" value="1" @(filters.Stars.Contains(1) ? "checked" : "")>
+                            <span>1 Estrela</span>
                         </label>
                         <label class="checkbox-option">
-                            <input type="checkbox" name="rating" value="2" @(selectedStars.Contains(2) ? "checked" : "")>
+                            <input type="checkbox" name="stars" value="2" @(filters.Stars.Contains(2) ? "checked" : "")>
                             <span>2 Estrelas</span>
                         </label>
                         <label class="checkbox-option">
-                            <input type="checkbox" name="rating" value="3" @(selectedStars.Contains(3) ? "checked" : "")>
+                            <input type="checkbox" name="stars" value="3" @(filters.Stars.Contains(3) ? "checked" : "")>
                             <span>3 Estrelas</span>
                         </label>
                         <label class="checkbox-option">
-                            <input type="checkbox" name="rating" value="4" @(selectedStars.Contains(4) ? "checked" : "")>
+                            <input type="checkbox" name="stars" value="4" @(filters.Stars.Contains(4) ? "checked" : "")>
                             <span>4 Estrelas</span>
                         </label>
                         <label class="checkbox-option">
-                            <input type="checkbox" name="rating" value="5" @(selectedStars.Contains(5) ? "checked" : "")>
+                            <input type="checkbox" name="stars" value="5" @(filters.Stars.Contains(5) ? "checked" : "")>
                             <span>5 Estrelas</span>
                         </label>
                     </div>
                 </div>
 
+                
+                <div class="filter-section">
+                    <div class="filter-header">
+                        <h4>Comodidades e benefícios</h4>
+                        <i class="fas fa-chevron-up"></i>
+                    </div>
+                    <div class="filter-content">
+                        @foreach (var option in ProjetoHotelAviao.Models.HotelListingViewModel.AmenityOptions)
+                        {
+                            <label class="checkbox-option">
+                                <input type="checkbox" name="amenities" value="@option.Key" @(filters.Amenities.Contains(option.Key) ? "checked" : "")>
+                                <span>@option.Value</span>
+                            </label>
+                        }
+                    </div>
+                </div>
+
                 <button type="submit" class="btn-apply-filters">Aplicar Filtros</button>
+                @if (filters.HasActiveFilters)
+                {
+                    <a href="@filters.ClearFiltersUrl" class="clear-filters-link" id="clearFiltersLink">Limpar filtros</a>
+                }
             </form>
         </aside>
 
@@ -372,10 +347,10 @@
                 @{
                     var prevDisabled = !Model.HasPreviousPage ? "disabled" : "";
                     var nextDisabled = !Model.HasNextPage ? "disabled" : "";
+                    var previousPage = Math.Max(1, Model.PageIndex - 1);
+                    var followingPage = Math.Min(Math.Max(1, Model.TotalPages), Model.PageIndex + 1);
                 }
-                <a asp-action="Listing"
-                   asp-route-pageNumber="@(Model.PageIndex - 1)"
-                   asp-route-location="@ViewData["CurrentLocation"]"
+                <a href="@filters.BuildPageUrl(previousPage)"
                    class="page-btn @prevDisabled">
                     <i class="fas fa-chevron-left"></i>
                 </a>
@@ -383,15 +358,11 @@
                 @for (int i = 1; i <= Model.TotalPages; i++)
                 {
                     var activeClass = i == Model.PageIndex ? "active" : "";
-                    <a asp-action="Listing"
-                       asp-route-pageNumber="@i"
-                       asp-route-location="@ViewData["CurrentLocation"]"
+                    <a href="@filters.BuildPageUrl(i)"
                        class="page-btn @activeClass">@i</a>
                 }
 
-                <a asp-action="Listing"
-                   asp-route-pageNumber="@(Model.PageIndex + 1)"
-                   asp-route-location="@ViewData["CurrentLocation"]"
+                <a href="@filters.BuildPageUrl(followingPage)"
                    class="page-btn @nextDisabled">
                     <i class="fas fa-chevron-right"></i>
                 </a>

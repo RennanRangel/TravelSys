@@ -55,7 +55,6 @@
 .hotel-listing-empty i { font-size: 30px; }
 .hotel-listing-empty p { margin: 0; }
 .hotel-listing-empty a { color: #222; font-weight: 600; }
-.listing-page .category-tabs-bar, .listing-page .listing-sidebar,
 .listing-page .listing-search-bar, .listing-page .results-info,
 .listing-page .property-grid { display: none; }
 .listing-page .listing-layout { align-items: flex-start; gap: 24px; margin: 0 auto; max-width: 1600px; padding: 30px clamp(20px, 2.6vw, 48px) 48px; }
@@ -214,6 +213,16 @@
 
 .listing-sidebar.open {
     display: block;
+}
+
+@media (min-width: 1024px) {
+    .listing-page .listing-sidebar {
+        display: block;
+    }
+
+    .listing-page #btnToggleFilters {
+        display: none;
+    }
 }
 
 .sidebar-title {

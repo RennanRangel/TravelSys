@@ -35,52 +35,100 @@ public class HotelsController : Controller
 
     [Authorize]
     [HttpGet]
-    public async Task<IActionResult> Listing(string sortOrder, int? pageNumber, int? minPrice, int? maxPrice, int[] rating, string[] amenities, string[] freebies, string location, string propertyType, string? checkIn, string? checkOut, int guests = 1)
+    public async Task<IActionResult> Listing(string? sortOrder, string? pageNumber, string? minPrice, string? maxPrice, string[]? stars, string[]? amenities, string? location, string? propertyType, string? checkIn, string? checkOut, string? guests = null)
     {
-        ViewData["CurrentSort"] = sortOrder;
-        ViewData["MinPrice"] = minPrice;
-        ViewData["MaxPrice"] = maxPrice;
-        ViewData["SelectedRatings"] = rating;
-        ViewData["SelectedAmenities"] = amenities;
-        ViewData["SelectedFreebies"] = freebies;
-        ViewData["CurrentLocation"] = location;
-        ViewData["CurrentType"] = propertyType;
-        ViewData["CheckIn"] = checkIn;
-        ViewData["CheckOut"] = checkOut;
-        ViewData["Guests"] = guests;
+        var filters = HotelListingViewModel.FromQuery(
+            sortOrder,
+            pageNumber,
+            minPrice,
+            maxPrice,
+            stars,
+            amenities,
+            location,
+            propertyType,
+            checkIn,
+            checkOut,
+            guests);
+
+        ViewData["Filters"] = filters;
+        ViewData["CurrentSort"] = filters.SortOrder;
+        ViewData["MinPrice"] = filters.MinPrice;
+        ViewData["MaxPrice"] = filters.MaxPrice;
+        ViewData["SelectedStars"] = filters.Stars.ToArray();
+        ViewData["SelectedAmenities"] = filters.Amenities.ToArray();
+        ViewData["CurrentLocation"] = filters.Location;
+        ViewData["CurrentType"] = filters.PropertyType;
+        ViewData["CheckIn"] = filters.CheckIn;
+        ViewData["CheckOut"] = filters.CheckOut;
+        ViewData["Guests"] = filters.Guests;
+
         var query = _context.Hotels.AsNoTracking();
 
-        if (!string.IsNullOrEmpty(location))
+        if (filters.Location != null)
         {
-            query = query.Where(h => h.Location.Contains(location) || h.Name.Contains(location));
+            var locationTerm = filters.Location.ToLowerInvariant();
+            query = query.Where(h => h.Location.ToLower().Contains(locationTerm) || h.Name.ToLower().Contains(locationTerm));
         }
 
-        if (!string.IsNullOrEmpty(propertyType))
+        if (filters.PropertyType != null)
         {
-            query = query.Where(h => h.Type == propertyType);
+            query = query.Where(h => h.Type == filters.PropertyType);
         }
 
-        if (minPrice.HasValue)
+        if (filters.MinPrice.HasValue)
         {
-            query = query.Where(h => h.Price >= (decimal)minPrice.Value);
+            query = query.Where(h => h.Price >= filters.MinPrice.Value);
         }
 
-        if (maxPrice.HasValue)
+        if (filters.MaxPrice.HasValue)
         {
-            query = query.Where(h => h.Price <= (decimal)maxPrice.Value);
+            query = query.Where(h => h.Price <= filters.MaxPrice.Value);
         }
 
-        if (rating != null && rating.Length > 0)
+        if (filters.Stars.Count > 0)
         {
-            var minRate = rating.Min();
-            query = query.Where(h => h.Rating >= minRate);
+            var selectedStars = filters.Stars.ToArray();
+            query = query.Where(h => h.Stars.HasValue && selectedStars.Contains(h.Stars.Value));
         }
 
-        if (amenities != null && amenities.Length > 0)
+        foreach (var amenity in filters.Amenities)
         {
-            foreach (var amenity in amenities)
+            switch (amenity)
             {
-                query = query.Where(h => h.Amenities != null && h.Amenities.Contains(amenity));
+                case "wifi":
+                    query = query.Where(h => h.Amenities != null &&
+                        (h.Amenities.ToLower().Contains("wifi") ||
+                         h.Amenities.ToLower().Contains("wi-fi") ||
+                         h.Amenities.ToLower().Contains("internet")));
+                    break;
+                case "estacionamento":
+                    query = query.Where(h => h.Amenities != null &&
+                        (h.Amenities.ToLower().Contains("estacionamento") ||
+                         h.Amenities.ToLower().Contains("parking")));
+                    break;
+                case "ar-condicionado":
+                    query = query.Where(h => h.Amenities != null &&
+                        (h.Amenities.ToLower().Contains("ar-condicionado") ||
+                         h.Amenities.ToLower().Contains("ar condicionado") ||
+                         h.Amenities.ToLower().Contains("air-conditioned")));
+                    break;
+                case "piscina":
+                    query = query.Where(h => h.Amenities != null &&
+                        (h.Amenities.ToLower().Contains("piscina") ||
+                         h.Amenities.ToLower().Contains("pool")));
+                    break;
+                case "academia":
+                    query = query.Where(h => h.Amenities != null &&
+                        (h.Amenities.ToLower().Contains("academia") ||
+                         h.Amenities.ToLower().Contains("fitness") ||
+                         h.Amenities.ToLower().Contains("gym")));
+                    break;
+                case "cafe-da-manha":
+                    query = query.Where(h => h.Amenities != null &&
+                        (h.Amenities.ToLower().Contains("café da manhã") ||
+                         h.Amenities.ToLower().Contains("cafe da manha") ||
+                         h.Amenities.ToLower().Contains("breakfast")));
+                    break;
             }
         }
 
@@ -112,9 +160,16 @@ public class HotelsController : Controller
             _ => query.OrderBy(h => h.Price),
         };
 
-        int pageSize = 24;
-        var paginatedHotels = await PaginatedList<Hotel>.CreateAsync(query, pageNumber ?? 1, pageSize);
-        
+        const int pageSize = 24;
+        var totalCount = await query.CountAsync();
+        var totalPages = (int)Math.Ceiling(totalCount / (double)pageSize);
+        var pageIndex = totalPages == 0 ? 1 : Math.Min(filters.RequestedPageNumber, totalPages);
+        var pageHotels = await query
+            .Skip((pageIndex - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync();
+        var paginatedHotels = new PaginatedList<Hotel>(pageHotels, totalCount, pageIndex, pageSize);
+
         return View("Listing", paginatedHotels);
     }
 
