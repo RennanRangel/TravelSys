@@ -104,10 +104,10 @@
 - **Validação:** build 0/0; app real + `travel_tester` como admin. Sem token: 12 ações retornam 400 sem alterar o banco. Com token: tasks (criar/atualizar/excluir), exclusão em massa, `DeleteFlight`/`DeleteHotel` e `SalvarAdmin` funcionam. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-09 - Validar uploads de imagem no AdminController
-- **Status:** `Em Teste`
+- **Status:** `Em Revisão`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-09-validacao-uploads` (integrada via PR #18, commit `78ebfda`; aguardando pareceres de teste/QA/segurança)
-- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers privados necessários.
+- **Branch:** `fix/TASK-09-validacao-uploads` (implementação integrada em `developer` via PR #18, commit `78ebfda`, merge `5aa5fc6`; registros de teste/QA na branch via PR #23)
+- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers necessários — incluindo `Services/ImageUploadValidator.cs` criado no PR #18 e consumido exclusivamente pelo `AdminController`.
 - **Fora de escopo:** views, models, banco e demais controllers.
 - **Critérios de aceite:**
   - [x] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
@@ -116,6 +116,8 @@
   - [x] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
   - [x] Projeto compila sem erros.
 - **Validação (Developers):** implementação integrada em `developer` pelo PR #18 (https://github.com/RennanRangel/TravelSys/pull/18), com `Services/ImageUploadValidator.cs` e uso nos quatro fluxos de upload do `AdminController`. Revalidado em `a0def44`: `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 17/17 aprovados. Pareceres de teste, QA e segurança pendentes.
+- **Validação (QA — 2027-01-01):** build 0 erros / 0 avisos; `dotnet test` 17/17 (10 casos de segurança + 7 placeholders não rastreados); harness temporário com app real (SQLite em memória) exercitou os 4 fluxos de upload: 17/17 cenários aprovados. Parecer de teste e QA `Aprovado` (`TEST.md`, `QA.md`). **Pendente:** parecer de segurança (`SECURITY.md`) e aprovação manual do usuário.
+- **Achado relacionado (fora do escopo):** **TASK-26** (mensagens de validação de upload não renderizadas em algumas views admin).
 
 ## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
 - **Status:** `Aguardando Aprovação`
@@ -348,6 +350,20 @@ Modelo de task - copie e preencha:
   - [ ] PLAN.md atualizado com status e branches corretos.
   - [ ] Reunião de planejamento de sprint realizada ou backlog refinado.
 - **Origem:** workflow PM/Coder/QA definido anteriormente; necessidade de alinhamento antes do desenvolvimento.
+
+## TASK-26 - Exibir mensagens de validação de upload nas telas admin
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `fix/TASK-26-feedback-validacao-uploads` (a criar)
+- **Escopo permitido:** `Views/Admin/GestaoViagens.cshtml`, `Views/Admin/GestaoHospedagens.cshtml`, `Views/Admin/EditFlight.cshtml` e `Views/Admin/EditHotel.cshtml` (bloco de `asp-validation-summary` e/ou spans de validação para os campos de upload, sem alterar regras de negócio).
+- **Fora de escopo:** controllers, models, banco, JS e validação server-side já implementada na TASK-09.
+- **Critérios de aceite:**
+  - [ ] Ao rejeitar upload em `CreateFlight`, a página de gestão de viagens exibe a mensagem de validação ao usuário.
+  - [ ] Ao rejeitar upload em `UpdateFlight`, os erros de campo da galeria/logo/imagem principal são exibidos (hoje `EditFlight` só tem `ModelOnly`).
+  - [ ] Ao rejeitar upload em `UpdateHotel`, `EditHotel` exibe as mensagens de validação.
+  - [ ] `CreateHotel` continua exibindo as mensagens como hoje.
+  - [ ] Projeto compila sem erros e sem mudança de comportamento da validação server-side.
+- **Origem:** achado de UX da QA na TASK-09 (2027-01-01). Em execução, as rejeições eram aplicadas no servidor sem gravar arquivos/registros, mas a mensagem não era renderizada nessas telas; views estavam fora do escopo da TASK-09.
 
 <!--
 -->
