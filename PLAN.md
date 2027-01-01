@@ -271,85 +271,191 @@ Modelo de task - copie e preencha:
 
 -->
 
+### Backlog refinado — decisão de 2027-01-01 (TASK-25)
+
+> Registro da decisão de refinamento do backlog das TASK-20 a TASK-24 (substitui a reunião de planejamento). Revisão feita sobre `origin/developer` @ `edd4596`, somente leitura de código; nenhuma implementação foi alterada. As TASK-20 a TASK-24 permanecem `A Fazer`; a ordem, as prioridades e os critérios abaixo são vinculantes para desenvolvimento, QA e segurança.
+
+**Baseline verificado no código (motiva os ajustes):**
+- **B1 — Listing é 100% server-rendered.** `GET /Hotels/Listing` renderiza a view `Listing`; não há endpoint parcial nem `fetch`/XHR em `wwwroot/js/Hotels/hotel-listing.js`. O bloco de skeleton baseado em `ViewData["Loading"]` (`Listing.cshtml:302`) nunca é ativado.
+- **B2 — Controles de filtro existem no HTML, mas estão ocultos.** `hotel-listing.css:58-60` aplica `display: none` a `.category-tabs-bar`, `.listing-sidebar`, `.listing-search-bar`, `.results-info` e `.property-grid` dentro de `.listing-page`. O que aparece hoje são carrosséis com `_HotelListingCard` (`#hotel-search-results`, `#recommended-hotels`, `#affordable-hotels`) e o bloco "Que bom que você voltou", repetindo os mesmos hotéis.
+- **B3 — Ordenação parcialmente quebrada.** O `<select name="sortOrder">` (`Listing.cshtml:280-287`) envia `price_asc`, `price_desc`, `rating`, `name_asc` e `name_desc`; o `switch` de `HotelsController.Listing` (`HotelsController.cs:108-113`) só reconhece `price_desc` e `rating_desc`. Logo `rating`, `name_asc` e `name_desc` caem na ordem padrão (preço crescente). Não existe opção de popularidade.
+- **B4 — Filtros com semântica divergente.** `freebies` é recebido na action (`HotelsController.cs:38,45`) mas não é aplicado à consulta; `amenities` usa `Contains` com termos fixos em inglês (`24hr front desk`, `Air-conditioned`, `Fitness`, `Pool`) sobre `Hotel.Amenities`, que é texto livre preenchido no admin (ex.: "Piscina infinita, Spa de luxo…"); o filtro rotulado "Estrelas" (`name="rating"`, valores 1–5) filtra `Hotel.Rating` (nota decimal 0–5) pelo menor valor marcado, embora exista `Hotel.Stars` (`int?`).
+- **B5 — Paginação perde o estado.** Os links de paginação (`Listing.cshtml:376-397`) preservam apenas `location` e `pageNumber`; ordenação e demais filtros são descartados.
+- **B6 — CSS da listing.** A página carrega `wwwroot/css/Flights/flights-listing.css` e `wwwroot/css/Hotels/hotel-listing.css` (`Listing.cshtml:11-14`). `wwwroot/css/Shared/home.css` não é carregado na listing (apenas em `Views/Home/Index.cshtml`, `Views/Hotels/Findstays.cshtml` e `Views/Flights/Findflight.cshtml`). Os estilos da listing pertencem a `hotel-listing.css`.
+- **B7 — Modelo de dados.** `Hotel` não tem campo de data nem de popularidade. Campos disponíveis para ordenação: `Price` (decimal), `Rating` (decimal 0–5), `Reviews` (int), `Stars` (int?), `Name`. Alterar modelo/schema/banco está fora do escopo das TASK-20 a TASK-24.
+
+**Decisões de refinamento:**
+- **D1 — Arquitetura (server-rendered + progressivo).** `GET /Hotels/Listing` continua sendo a fonte da verdade e deve funcionar sem JavaScript (filtros, ordenação e paginação por GET completo). A TASK-21 adiciona uma camada progressiva: fragmento `_ListingResults.cshtml`, resposta parcial na mesma URL mediante header `X-Requested-With: XMLHttpRequest` e motor de `fetch` + `history.pushState` em `hotel-listing.js`. TASK-22 e TASK-23 reutilizam esse motor; nenhuma cria segundo fluxo de busca.
+- **D2 — Área única de resultados.** A listing passa a ter uma única área canônica `#hotelResults` (contagem + grid de `_HotelListingCard` + paginação), renderizada pelo partial `_ListingResults.cshtml`. A TASK-21 remove os carrosséis duplicados ("Hospedagens mais bem avaliadas", "Hospedagens com melhor preço", "Que bom que você voltou"), o `.property-grid` legado oculto e o skeleton morto de `ViewData["Loading"]`. Motivo: filtros, ordenação, estados e testes precisam de um conjunto canônico de resultados; a duplicação atual prejudica acessibilidade, performance e consistência.
+- **D3 — Semântica dos filtros (TASK-20).** "Estrelas" passa a filtrar `Hotel.Stars` (não `Hotel.Rating`). "Benefícios" e "Comodidades" são unificados em um grupo "Comodidades e benefícios" com chaves controladas (`amenities`) mapeadas para sinônimos em `Hotel.Amenities` (texto livre, case-insensitive), sem alterar schema. O parâmetro `freebies` (que nunca teve efeito) é descontinuado e `rating[]` é substituído por `stars[]`. Datas (`checkIn`, `checkOut`) e `guests` continuam sendo apenas parâmetros de busca do hóspede: são preservados na URL/paginação e repassados a `Details`, mas não filtram hotéis.
+- **D4 — Ordenação (TASK-22).** Opções finais: `""` (Padrão), `price_asc`, `price_desc`, `rating_desc` (Avaliação), `reviews_desc` (Popularidade = `Reviews` desc), `name_asc`, `name_desc`. A opção "Data" do texto original é descartada porque `Hotel` não possui campo de data. Nenhum campo/coluna novo é criado.
+- **D5 — Divisão TASK-21 × TASK-23.** TASK-21 é dona do grid responsivo, do container de estados, do estado `error` e do mecanismo assíncrono com `loading` (skeleton mínimo). TASK-23 é dona do empty state (mensagem, ícone, CTA "Limpar filtros", anúncio em `aria-live`) e do acabamento visual do skeleton (dimensões iguais às do card real, animação e `prefers-reduced-motion`). Nenhuma das duas cria segundo container ou segundo estado.
+- **D6 — CSS/JS restritos.** Somente `wwwroot/css/Hotels/hotel-listing.css` e `wwwroot/js/Hotels/hotel-listing.js` (além dos arquivos Razor da listing). `wwwroot/css/Shared/home.css` e `wwwroot/css/Flights/flights-listing.css` ficam fora do escopo das TASK-20 a TASK-24 (compartilhados com Home/Voos); qualquer override necessário vai em `hotel-listing.css`.
+- **D7 — Execução em série.** Como todas tocam `Views/Hotels/Listing.cshtml` e/ou `hotel-listing.css`, as tasks são feitas uma por vez, cada branch criada a partir de `developer` já atualizado com o PR da task anterior. Não abrir branches de TASK-21..24 em paralelo.
+- **D8 — Fora do escopo de todas (TASK-20..24).** `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/`, banco, `Views/Shared/_Header.cshtml`, `Views/Shared/_Layout.cshtml`, `Views/Hotels/Findstays.cshtml`, `Views/Hotels/Details.cshtml`, controllers de voo/admin, JS de pagamento e testes de `Tests/`. A busca do header (`_Header.cshtml`) continua iniciando uma nova busca (mantém `location`, `checkIn`, `checkOut`, `guests`; reseta filtros e ordenação) — comportamento esperado.
+
+**Convenções vinculantes para TASK-20 a TASK-24:**
+- **Chaves de URL de `/Hotels/Listing`:** `location`, `propertyType`, `checkIn`, `checkOut`, `guests`, `minPrice`, `maxPrice`, `stars`, `amenities`, `sortOrder`, `pageNumber`. `freebies` e `rating` deixam de ser usados.
+- **Container de resultados:** `<div id="hotelResults" data-state="ready|empty|loading|error">` — raiz do partial e único ponto trocado na atualização assíncrona. `aria-busy="true"` somente em `loading`.
+- **Fragmento parcial:** mesma URL + header `X-Requested-With: XMLHttpRequest` → `200 text/html` com apenas o `<div id="hotelResults" …>…</div>` (contagem, grid, paginação). Sem o header → página completa.
+- **Tabela de chaves de comodidades (TASK-20):**
+
+| Chave (`amenities`) | Rótulo | Sinônimos procurados em `Hotel.Amenities` (contains, case-insensitive) |
+|---|---|---|
+| `wifi` | Wi-Fi | `wifi`, `wi-fi`, `internet` |
+| `estacionamento` | Estacionamento | `estacionamento`, `parking` |
+| `ar-condicionado` | Ar-condicionado | `ar-condicionado`, `ar condicionado`, `air-conditioned` |
+| `piscina` | Piscina | `piscina`, `pool` |
+| `academia` | Academia | `academia`, `fitness`, `gym` |
+| `cafe-da-manha` | Café da manhã | `café da manhã`, `cafe da manha`, `breakfast` |
+
+**Ordem de execução priorizada:**
+
+| Ordem | Task | Prioridade | Depende de | Justificativa curta |
+|---|---|---|---|---|
+| 1º | TASK-20 | Alta | — | Corrige consulta e contrato de URL; sem filtros corretos, 21–23 seriam construídas sobre base quebrada. |
+| 2º | TASK-21 | Alta | TASK-20 | Cria o grid/partial e o motor assíncrono que 22 e 23 reutilizam; remove as duplicatas de resultado. |
+| 3º | TASK-22 | Média | TASK-20, TASK-21 | Ordenação depende do contrato de URL (20) e do swap assíncrono/histórico (21); é menor e independente de 23. |
+| 4º | TASK-23 | Média | TASK-21 (e TASK-20 para filtros ativos) | Empty e acabamento do skeleton precisam do container/estados da TASK-21; feita após 22 para já preservar `sortOrder`. |
+| 5º | TASK-24 | Média | TASK-20, TASK-21, TASK-22, TASK-23 | Auditoria de acessibilidade/performance é sempre sobre o markup e os estados finais. |
+
+**Dependências e sequenciamento:**
+- Cadeia principal: **TASK-20 → TASK-21 → TASK-22 → TASK-23 → TASK-24**.
+- Arestas obrigatórias: 20→21, 20→22, 21→22, 21→23, {20,21,22,23}→24. TASK-22 e TASK-23 não dependem entre si; a ordem 22 antes de 23 é decisão de priorização (22 é menor e destrava a ordenação).
+- Se a TASK-22 atrasar, a TASK-23 pode iniciar após a TASK-21, desde que o CTA "Limpar filtros" preserve `sortOrder` quando presente.
+- Cada task deve informar na descrição do PR: `Depende de` (PRs já integrados) e `Libera` (tasks desbloqueadas).
+
+**Propriedade de arquivos/regiões (evita sobreposição):**
+
+| Arquivo / região | TASK-20 | TASK-21 | TASK-22 | TASK-23 | TASK-24 |
+|---|---|---|---|---|---|
+| `Controllers/HotelsController.cs` — action `Listing`: parsing/normalização e query de filtros | edita | — | — | — | — |
+| `Controllers/HotelsController.cs` — action `Listing`: retorno do fragmento parcial e erro da consulta | — | edita | — | — | — |
+| `Controllers/HotelsController.cs` — action `Listing`: `switch` de ordenação | — | — | edita | — | — |
+| `Models/Hotels/HotelListingViewModel.cs` (novo, se necessário) | cria | usa | usa | usa | usa |
+| `Views/Hotels/Listing.cshtml` — sidebar `#filterForm`, tabs de categoria, "Limpar filtros" | edita | — | — | — | — |
+| `Views/Hotels/Listing.cshtml` — estrutura da página e área de resultados (extrai para partial) | — | edita | — | — | — |
+| `Views/Hotels/Listing.cshtml` — toolbar de ordenação (`label` + `select`) | — | cria o container | edita | — | — |
+| `Views/Hotels/_ListingResults.cshtml` (novo) — contagem, grid, paginação | — | cria | usa | edita (empty/skeleton) | ajusta ARIA/alt |
+| `Views/Hotels/_HotelListingCard.cshtml` | — | usa/compatibiliza | — | — | edita (a11y) |
+| `wwwroot/css/Hotels/hotel-listing.css` — visibilidade de sidebar/tabs | edita | — | — | — | — |
+| `wwwroot/css/Hotels/hotel-listing.css` — grid responsivo, loading, error | — | edita | — | — | ajusta contraste/foco |
+| `wwwroot/css/Hotels/hotel-listing.css` — empty state e skeleton | — | — | — | edita | ajusta contraste/foco |
+| `wwwroot/js/Hotels/hotel-listing.js` — motor `fetch`/`pushState`/estados | — | edita | pontual (se necessário) | — | ajusta ARIA/foco |
+| `wwwroot/js/Hotels/hotel-listing.js` — empty/skeleton e anúncio | — | — | — | edita | — |
+| `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `Views/Shared/_Header.cshtml`, `Views/Shared/_Layout.cshtml`, `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/` | não editar | não editar | não editar | não editar | não editar |
+
+**Observações e riscos (não bloqueantes):**
+- `Hotel.Amenities` é texto livre: o filtro de comodidades depende do vocabulário cadastrado; a massa de teste deve cobrir variações em português e os termos legados em inglês. Não há migração de dados nesta frente.
+- Se `Hotel.Reviews` estiver zerado em todos os registros, "Popularidade" empata e cai no desempate (`Rating` desc, `Id` asc) — comportamento esperado e documentado.
+
 ## TASK-20 - Implementar filtros avançados na listing de hotéis
 - **Status:** `A Fazer`
-- **Priority:** Média
-- **Branch:** `feature/TASK-20-filtros-hoteis` (a criar)
-- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (componentes de filtro), `Controllers/HotelsController.cs` (ações de busca com parâmetros), possíveis novos models de filtro se necessários.
-- **Fora de escopo:** controllers de voo, models de reserva, banco de dados, JS de pagamento.
+- **Prioridade:** Alta (1º na ordem de execução)
+- **Branch:** `feature/TASK-20-filtros-hoteis` (a criar, a partir de `developer`)
+- **Depende de:** — (pré-requisito de TASK-21, TASK-22, TASK-23 e TASK-24). **Libera:** TASK-21, TASK-22.
+- **Escopo permitido:** `Controllers/HotelsController.cs` (somente action `Listing`: parsing/normalização dos parâmetros e montagem da query de filtros), `Views/Hotels/Listing.cshtml` (sidebar `#filterForm`, tabs de categoria, link "Limpar filtros" e links de paginação), `wwwroot/css/Hotels/hotel-listing.css` (somente regras que ocultam/exibem sidebar, tabs e toggle de filtros), `Models/Hotels/HotelListingViewModel.cs` (novo, opcional).
+- **Fora de escopo:** ordenação (TASK-22), atualização assíncrona/partial/estados loading-error-empty (TASK-21/23), acessibilidade/performance (TASK-24), `wwwroot/js/Hotels/hotel-listing.js`, `_Header.cshtml`, `_Layout.cshtml`, `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/`, banco, controllers de voo/admin e JS de pagamento.
 - **Critérios de aceite:**
-  - [ ] Listing possui controles de filtro: estrelas, faixa de preço, comodidades (WiFi, estacionamento, ar-condicionado).
-  - [ ] Parâmetros de filtro são persistidos na URL e sobrevivem navegação/paginação.
-  - [ ] Aplicação de filtros retorna resultados consistentes sem erros de busca.
-  - [ ] Build 0 erros/0 avisos.
-- **Origem:** requisito de melhoria da listing page para permitir refinar resultados.
+  - [ ] **Controles visíveis:** em viewport ≥ 1024px o painel de filtros (`#listingSidebar`, com `#filterForm`) e as tabs de categoria (`.category-tabs-bar`) estão visíveis e operáveis; em viewport < 1024px ficam acessíveis pelo botão `#btnToggleFilters`. Controles no `#filterForm` (`method="get"`, `action="/Hotels/Listing"`): Estrelas 1–5 (`name="stars"`), faixa de preço (`minPrice`, `maxPrice`) e Comodidades e benefícios (`name="amenities"`: Wi-Fi, Estacionamento, Ar-condicionado, Piscina, Academia, Café da manhã). O grupo `freebies` e o parâmetro `rating` deixam de existir na UI. (Hoje os controles existem no HTML mas `hotel-listing.css:58-60` os oculta.)
+  - [ ] **Estrelas (`stars`):** `?stars=5` retorna somente hotéis com `Hotel.Stars == 5`; `?stars=4&stars=5` retorna hotéis com `Stars` 4 ou 5 (OR dentro do grupo); hotéis com `Stars == null` ficam fora quando o filtro está ativo; sem `stars` todos participam. (Corrige o filtro atual, que usa `Hotel.Rating` pelo menor valor marcado.)
+  - [ ] **Preço (`minPrice`, `maxPrice`):** limites inclusivos sobre `Hotel.Price`; `?minPrice=200&maxPrice=400` retorna somente 200 ≤ `Price` ≤ 400; apenas um dos limites aplica só aquele limite; valor não numérico é ignorado; `minPrice > maxPrice` é normalizado por troca, sem erro.
+  - [ ] **Comodidades (`amenities`):** cada chave selecionada deve casar por texto (case-insensitive) com pelo menos um sinônimo da "Tabela de chaves de comodidades" em `Hotel.Amenities`; várias chaves = AND (o hotel precisa satisfazer todas); chave desconhecida é ignorada; `Hotel.Amenities` nulo/vazio não gera exceção e simplesmente não casa. Exemplo: `?amenities=piscina&amenities=wifi` retorna hotéis cujo `Amenities` contém `piscina`/`pool` E `wifi`/`wi-fi`/`internet`.
+  - [ ] **Localização e tipo:** `location` continua casando `Hotel.Location` ou `Hotel.Name` (contains, case-insensitive; em branco é ignorado) e `propertyType` casa `Hotel.Type`; filtros de grupos diferentes combinam com AND.
+  - [ ] **Persistência na URL e na paginação:** os parâmetros ativos ficam na URL após submeter o formulário (GET, sem JS) e os controles refletem a URL no reload (estrelas marcadas, sliders nos valores, comodidades marcadas). Com filtros + `sortOrder` ativos, os links de paginação (anterior, números, próxima) preservam todos os parâmetros, alterando somente `pageNumber`; aplicar filtro preserva o `sortOrder` atual (hidden input) e volta para a página 1; trocar de categoria preserva os demais filtros, datas e `guests`. (Hoje os links preservam apenas `location` e `pageNumber`.)
+  - [ ] **Robustez:** `pageNumber` fora do intervalo (0, negativo, 999) é normalizado para 1 ou para a última página válida, sem erro; `checkIn`, `checkOut` e `guests` continuam repassados aos links de `Details` e não filtram hotéis nesta fase; nenhum parâmetro inválido produz HTTP 500.
+  - [ ] **Limpar filtros:** quando a URL contém qualquer filtro ativo, a página exibe o link "Limpar filtros" apontando para `/Hotels/Listing` (sem filtros), preservando apenas `sortOrder` quando presente (`/Hotels/Listing?sortOrder=<atual>`).
+  - [ ] **Sem mudança de schema:** `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/` e banco intactos; nenhum campo novo; nenhuma alteração nos arquivos reservados às TASK-21..24 (ver matriz de propriedade).
+  - [ ] **Build:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros e 0 avisos.
+  - [ ] **Evidência de teste:** cenários com massa controlada (hotéis com `Stars` 3, 4, 5 e nulo; preços variados; `Amenities` em pt-BR e valores legados em inglês) exercitados via HTTP e registrados em `TEST.md` (URL, status, IDs/quantidade retornados).
+- **Origem:** requisito de melhoria da listing page para permitir refinar resultados. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-21 - Melhorar grid responsivo com estados loading e error na listing
 - **Status:** `A Fazer`
-- **Priority:** Média
-- **Branch:** `feature/TASK-21-grid-loading` (a criar)
-- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (grid, skeletons, estados vazio/error), `wwwroot/css/Shared/home.css` (estilos responsivos adicionais se necessário).
-- **Fora de escopo:** controllers, models, lógica de busca, backend.
+- **Prioridade:** Alta (2º na ordem de execução)
+- **Branch:** `feature/TASK-21-grid-loading` (a criar, a partir de `developer` com a TASK-20 integrada)
+- **Depende de:** TASK-20 (contrato de parâmetros/URL, formulário de filtros e paginação). **Libera:** TASK-22, TASK-23, TASK-24.
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (estrutura da página e área de resultados), novo `Views/Hotels/_ListingResults.cshtml`, `Views/Hotels/_HotelListingCard.cshtml` (somente se necessário para o grid), `Models/Hotels/HotelListingViewModel.cs` (novo, se necessário), `Controllers/HotelsController.cs` (somente action `Listing`: retorno do fragmento parcial e tratamento de erro da consulta), `wwwroot/css/Hotels/hotel-listing.css` (grid responsivo e estados loading/error), `wwwroot/js/Hotels/hotel-listing.js` (motor de busca assíncrona e estados).
+- **Fora de escopo:** regras de filtro (TASK-20), opções/mapeamento de ordenação (TASK-22), empty state e acabamento do skeleton (TASK-23), auditoria de acessibilidade/performance (TASK-24), `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `Views/Shared/_Header.cshtml`, `Views/Shared/_Layout.cshtml`, `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/`, banco, controllers de voo/admin e JS de pagamento.
 - **Critérios de aceite:**
-  - [ ] Grid exibe skeleton loading durante requisição assíncrona.
-  - [ ] Estado "sem resultados" (empty state) com ícone/mensagem amigável quando não há hotéis com os filtros aplicados.
-  - [ ] Estado de error com mensagem clara caso a busca falhe.
-  - [ ] Responsividade: desktop 4 colunas, tablet 2 colunas, celular 1 coluna.
-  - [ ] Build 0 erros/0 avisos.
-- **Origem:** melhoria UX na listing page para estados vazios e loading.
+  - [ ] **Área única de resultados:** `Listing.cshtml` renderiza uma única área canônica `#hotelResults` via `<partial name="_ListingResults" />` com contagem de resultados, grid de cards `_HotelListingCard` e paginação. São removidos de `Listing.cshtml` os carrosséis duplicados ("Hospedagens mais bem avaliadas", "Hospedagens com melhor preço" e "Que bom que você voltou"), o `.property-grid` legado oculto e o bloco de skeleton morto baseado em `ViewData["Loading"]`. Nenhum hotel aparece duas vezes na página.
+  - [ ] **Fragmento parcial:** `_ListingResults.cshtml` tem como raiz `<div id="hotelResults" data-state="ready|empty">…</div>` (contagem, grid, paginação) e é o único markup da área de resultados. `GET /Hotels/Listing` sem header especial retorna a página completa; o mesmo GET com `X-Requested-With: XMLHttpRequest` retorna `200`, `Content-Type: text/html`, apenas o fragmento (sem `<!DOCTYPE>`, `<html>`, `<head>`, `<script>`), com os mesmos cards/contagem/paginação do GET completo para a mesma URL. A resposta inclui `Vary: X-Requested-With`.
+  - [ ] **Funciona sem JS (fallback):** com JavaScript desabilitado, submeter `#filterForm`, trocar de categoria e usar a paginação navega por GET e renderiza o grid completo com os mesmos resultados da URL.
+  - [ ] **Atualização assíncrona (com JS):** submit de `#filterForm`, mudança de `select[name="sortOrder"]`, troca de categoria e cliques na paginação disparam `fetch` GET na URL correspondente com `X-Requested-With: XMLHttpRequest`, substituem `#hotelResults` pelo fragmento retornado e atualizam a URL com `history.pushState`; a página não recarrega (`performance.getEntriesByType("navigation").length` permanece 1 e um marcador em `window` definido no load continua presente). `popstate` (Voltar/Avançar) refaz a requisição da URL e restaura resultados e controles.
+  - [ ] **Estado loading:** enquanto a requisição assíncrona está pendente, `#hotelResults` fica com `data-state="loading"` e `aria-busy="true"`, exibindo skeleton de cards (`aria-hidden="true"`, sem links ou texto focável). O loading não aparece no HTML do GET completo e é removido ao concluir; `aria-busy` só é `true` nesse estado.
+  - [ ] **Estado error:** em falha de rede ou resposta não-2xx, `#hotelResults` fica com `data-state="error"`, exibe a mensagem "Não foi possível carregar os hotéis. Tente novamente." e um botão "Tentar novamente" que repete a última requisição; a URL não fica inconsistente com o conteúdo exibido; nenhuma exceção não tratada no console. Na requisição parcial, falha da consulta retorna status 5xx com corpo sem `ex.Message`, stack trace ou detalhe de banco (detalhe apenas em log). No GET completo, a falha continua tratada pelo handler global (TASK-12).
+  - [ ] **Grid responsivo:** o grid de resultados usa CSS Grid com 4 colunas em viewport ≥ 1200px, 2 colunas entre 768px e 1199px e 1 coluna em < 768px; verificado por `getComputedStyle(grid).gridTemplateColumns` em 1440px (4), 1024px e 800px (2), 390px (1), sem overflow horizontal da página nesses viewports.
+  - [ ] **CSS/JS restritos:** alterações somente em `hotel-listing.css` e `hotel-listing.js` (mais os arquivos Razor listados); `home.css` e `flights-listing.css` não são editados; sem novas bibliotecas/dependências externas; os overrides ficam em `hotel-listing.css` sem quebrar os estilos de `.flight-card` usados por voos.
+  - [ ] **Build e evidência:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros e 0 avisos; `TEST.md` registra: resposta completa × parcial (headers e corpo), troca assíncrona sem reload, loading e erro (requisição atrasada/interceptada) e contagem de colunas nos viewports.
+- **Origem:** melhoria UX na listing page para estados vazios e loading. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-22 - Adicionar opções de ordenação com persistência em URL
 - **Status:** `A Fazer`
-- **Priority:** Baixa
-- **Branch:** `feature/TASK-22-ordenacao` (a criar)
-- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (dropdown de sort), `Controllers/HotelsController.cs` (action parameters `sort`, `direction`), queries de ordenação atualizadas.
-- **Fora de escopo:** controllers de voo, JS de pagamento, models de reserva.
+- **Prioridade:** Média (3º na ordem de execução)
+- **Branch:** `feature/TASK-22-ordenacao` (a criar, a partir de `developer` com TASK-20 e TASK-21 integradas)
+- **Depende de:** TASK-20 (parâmetros/URL e persistência na paginação) e TASK-21 (toolbar de resultados, fragmento parcial, motor assíncrono/`history`). **Libera:** TASK-24 (não bloqueia TASK-23).
+- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (toolbar de resultados: `<label>` + `select[name="sortOrder"]` + botão de submissão para o fallback sem JS), `Views/Hotels/_ListingResults.cshtml` (somente se a toolbar fizer parte do fragmento), `Controllers/HotelsController.cs` (somente o mapeamento de `sortOrder` na action `Listing`), `wwwroot/js/Hotels/hotel-listing.js` (somente se a serialização da TASK-21 não incluir o select).
+- **Fora de escopo:** opções de ordenação fora da tabela abaixo, alteração de modelo/schema/banco, filtros (TASK-20), grid/estados (TASK-21/23), auditoria de acessibilidade/performance (TASK-24), controllers de voo/admin, JS de pagamento, models de reserva.
 - **Critérios de aceite:**
-  - [ ] Dropdown "Ordenar por" com opções: Popularidade, Preço (crescente), Preço (decrescente), Data.
-  - [ ] A seleção de sort persiste na URL e é mantida ao navegar entre páginas.
-  - [ ] A ordenação altera a ordem dos resultados sem recarregar a página inteira (AJAX ou parâmetros de query).
-  - [ ] Build 0 erros/0 avisos.
-- **Origem:** melhoria de usabilidade para organizar resultados.
+  - [ ] **Controle visível:** a página exibe, na toolbar de resultados (fora de qualquer região oculta por CSS), o label "Ordenar por" associado a `select[name="sortOrder"]` com exatamente estas opções (rótulo → valor): "Padrão" → `""`; "Preço: menor para maior" → `price_asc`; "Preço: maior para menor" → `price_desc`; "Avaliação" → `rating_desc`; "Popularidade" → `reviews_desc`; "Nome: A–Z" → `name_asc`; "Nome: Z–A" → `name_desc`. A opção correspondente ao `sortOrder` da URL aparece como `selected` após reload e Voltar/Avançar. (Hoje o select está dentro de `.listing-search-bar`, oculto por CSS, envia `rating` e não tem a opção de popularidade.)
+  - [ ] **Mapeamento no controller (antes da paginação, com desempate por `Id` ascendente):** `""`, ausente ou valor desconhecido → `Price` asc, `Id` asc; `price_asc` → `Price` asc, `Id` asc; `price_desc` → `Price` desc, `Id` asc; `rating_desc` → `Rating` desc, `Reviews` desc, `Id` asc; `reviews_desc` (Popularidade) → `Reviews` desc, `Rating` desc, `Id` asc; `name_asc` → `Name` asc, `Id` asc; `name_desc` → `Name` desc, `Id` asc. (Corrige `HotelsController.cs:108-113`, que só reconhece `price_desc` e `rating_desc`.)
+  - [ ] **Resultado correto:** para cada chave, `GET /Hotels/Listing?sortOrder=<chave>` (sem JS) retorna a primeira página na ordem esperada; a ordenação é aplicada ao conjunto filtrado completo antes de paginar (a página 2 continua a ordem da página 1, sem repetir nem omitir itens); a ordenação nunca altera quais hotéis entram no resultado. Verificado com massa controlada que distinga todas as ordens (ex.: dois hotéis com mesmo `Price` e `Reviews` diferentes; dois com mesmo `Rating`/`Reviews` e `Id` diferentes).
+  - [ ] **Persistência:** alterar o select atualiza `sortOrder` na URL e recarrega apenas `#hotelResults` (via TASK-21; sem JS, pelo botão de submissão) e volta `pageNumber` para 1; `sortOrder` é preservado ao aplicar/limpar filtros, ao trocar de categoria e nos links de paginação; `sortOrder` vazio/ausente equivale a "Padrão"; valor desconhecido cai no comportamento padrão sem erro.
+  - [ ] **Fallback sem JS:** o select tem um botão de submissão associado que aplica a ordenação via GET completo; com JS, a mudança do select funciona sem exigir o clique no botão.
+  - [ ] **Escopo de dados:** "Popularidade" usa `Hotel.Reviews` (desc) como proxy e "Avaliação" usa `Hotel.Rating`; a opção "Data" do texto original é descartada porque `Hotel` não tem campo de data (`checkIn`/`checkOut` são datas da busca do hóspede, não atributos do hotel). Nenhum campo/coluna novo é criado.
+  - [ ] **Build e evidência:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros e 0 avisos; `TEST.md` registra, para cada uma das 7 opções, a URL, a sequência de IDs/nomes da página 1, a continuidade na página 2 e a preservação de `sortOrder` após filtro.
+- **Origem:** melhoria de usabilidade para organizar resultados. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-23 - Implementar estado empty e skeleton loading na listing
 - **Status:** `A Fazer`
-- **Priority:** Baixa
-- **Branch:** `feature/TASK-23-empty-skeleton` (a criar)
-- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (estrutura HTML para empty/skeleton), `wwwroot/css/Shared/home.css` (estilos visuais).
-- **Fora de escopo:** controllers, models, lógica de negócios.
+- **Prioridade:** Média (4º na ordem de execução)
+- **Branch:** `feature/TASK-23-empty-skeleton` (a criar, a partir de `developer` com TASK-20, TASK-21 e TASK-22 integradas)
+- **Depende de:** TASK-21 (container `#hotelResults`, estados e motor assíncrono) e TASK-20 (filtros ativos para gerar o cenário sem resultados). **Não depende de:** TASK-22 (feita depois por prioridade; deve preservar `sortOrder` no CTA "Limpar filtros").
+- **Escopo permitido:** `Views/Hotels/_ListingResults.cshtml` (markup do empty state e do skeleton), `Views/Hotels/Listing.cshtml` (somente se a âncora do skeleton precisar), `wwwroot/css/Hotels/hotel-listing.css` (estilos de empty state e skeleton), `wwwroot/js/Hotels/hotel-listing.js` (somente exibição/troca de empty/skeleton e anúncio).
+- **Fora de escopo:** controllers, models, lógica de filtros/ordenação, criação de novo container ou de outro estado, `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `_Header.cshtml`, auditoria de acessibilidade/performance (TASK-24).
 - **Critérios de aceite:**
-  - [ ] Skeleton loading renderizado enquanto dados são buscados via AJAX.
-  - [ ] Estado "empty state" renderizado quando não há hotéis para exibir (com mensagem "Nenhum hotel encontrado" e sugestão de remover filtros).
-  - [ ] Ambos os estados têm estilos consistentes com o design da landing page.
-  - [ ] Build 0 erros/0 avisos.
-- **Origem:** melhoria de UX para estados de dados ausentes.
+  - [ ] **Empty state único:** quando o conjunto filtrado tem 0 hotéis, `#hotelResults` é renderizado com `data-state="empty"` (no GET completo e no fragmento parcial) contendo a mensagem "Nenhum hotel encontrado para os filtros selecionados.", ícone decorativo com `aria-hidden="true"` e o CTA "Limpar filtros" apontando para `/Hotels/Listing` (ou `/Hotels/Listing?sortOrder=<atual>` se houver ordenação ativa). Existe apenas um empty state na página; os textos duplicados atuais (`Listing.cshtml:227` "Nenhuma hospedagem encontrada…" e `:319-323` "Nenhum hotel encontrado…") são consolidados neste.
+  - [ ] **Exclusividade dos estados:** `#hotelResults` tem exatamente um `data-state` por vez entre `ready`, `empty`, `loading` e `error`; com resultados não há empty nem skeleton; com 0 resultados o estado é `empty` (nunca `error`); o CTA do empty state funciona também via atualização assíncrona (limpa filtros e volta a `ready`).
+  - [ ] **Anúncio do empty:** a mensagem/contagem é anunciada em atualização assíncrona via região `role="status"`/`aria-live="polite"` (sem `aria-live` duplicado anunciando duas vezes); no GET completo o texto está no HTML inicial.
+  - [ ] **Skeleton durante o loading:** em `data-state="loading"`, o skeleton é exibido no mesmo grid da TASK-21 (mesmo número de colunas por viewport) com cards de dimensões equivalentes às do card real (`_HotelListingCard`: capa, título, linhas de texto), sem salto de layout perceptível na troca skeleton → cards (CLS do grid ≈ 0); skeleton tem `aria-hidden="true"` e nenhum elemento focável.
+  - [ ] **Movimento reduzido:** qualquer animação de shimmer/transição do skeleton é desativada em `prefers-reduced-motion: reduce` (sem animação/transição computada).
+  - [ ] **Consistência visual:** empty state e skeleton usam cores, tipografia, espaçamentos e raios compatíveis com os cards e o restante da listing; verificado por inspeção visual em desktop (1440px) e mobile (390px). Estilos novos ficam somente em `wwwroot/css/Hotels/hotel-listing.css`.
+  - [ ] **Sem regressão:** atualização assíncrona, loading, erro e ordenação (TASK-21/22) continuam passando; nenhuma alteração em controllers ou models.
+  - [ ] **Build e evidência:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros e 0 avisos; `TEST.md` registra o `data-state` e o HTML/DOM observado nos quatro cenários: com resultados (`ready`), sem resultados (`empty` com filtro impossível), durante loading (requisição atrasada) e em erro (requisição interceptada), em desktop e mobile.
+- **Origem:** melhoria de UX para estados de dados ausentes. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-24 - Validar acessibilidade e performance na listing
 - **Status:** `A Fazer`
-- **Priority:** Baixa
-- **Branch:** `feature/TASK-24-a11y-performance` (a criar)
-- **Escopo permitido:** `Views/Hotels/Listing.cshtml` (headings, contraste, atributos alt, foco keyboard), `wwwroot/css/Shared/home.css` (regras de contraste). Images com lazy load.
-- **Fora de escopo:** controllers, models, banco de dados, alteração de lógica de busca.
+- **Prioridade:** Média (5º e último na ordem de execução)
+- **Branch:** `feature/TASK-24-a11y-performance` (a criar, a partir de `developer` com TASK-20, TASK-21, TASK-22 e TASK-23 integradas)
+- **Depende de:** TASK-20, TASK-21, TASK-22 e TASK-23 (auditoria sobre o markup e os estados finais). **Libera:** —.
+- **Escopo permitido:** `Views/Hotels/_ListingResults.cshtml`, `Views/Hotels/_HotelListingCard.cshtml`, `Views/Hotels/Listing.cshtml` (heading, landmarks, atributos ARIA), `wwwroot/css/Hotels/hotel-listing.css` (contraste, foco visível, dimensões reservadas), `wwwroot/js/Hotels/hotel-listing.js` (somente atributos ARIA/foco). Não alterar controllers nem regras de negócio.
+- **Fora de escopo:** controllers, models, banco, lógica de busca/filtro/ordenação, `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `Views/Shared/_Header.cshtml`, `Views/Shared/_Layout.cshtml` e demais páginas. Violações pré-existentes em componentes compartilhados (header/rodapé) devem ser registradas como achado e nova task, não corrigidas aqui.
 - **Critérios de aceite:**
-  - [ ] Contraste AA verificado em todos os textos e elementos interativos da listing.
-  - [ ] Navegação completa via teclado (Tab order, foco visível).
-  - [ ] Atributos `alt` descriptivos em todas as imagens de hotéis.
-  - [ ] Imagens possuem `loading="lazy"`.
-  - [ ] Build 0 erros/0 avisos.
-- **Origem:** requisitos de acessibilidade e performance para listing page.
+  - [ ] **Auditoria automatizada:** axe-core (via Lighthouse ou DevTools) em `/Hotels/Listing` autenticado, nos estados `ready` (com resultados) e `empty`, em viewport desktop e mobile → 0 violações de impacto `critical` ou `serious` nas regiões da listing (`#hotelResults`, `#listingSidebar`, toolbar de ordenação, paginação). Evidência (ferramenta, data, URL, resumo) registrada em `TEST.md`; se a ferramenta não estiver disponível no ambiente, registrar inspeção manual item a item com o mesmo resultado.
+  - [ ] **Headings e landmarks:** a página tem exatamente um `<h1>` (título da área de resultados, ex.: "Hospedagens"), seções em `<h2>` e título do card em `<h3>`, sem pular níveis; sidebar e resultados são regiões/landmarks identificáveis (`<aside aria-label="Filtros">` ou equivalente; `<main>`).
+  - [ ] **Teclado:** percurso completo só com Tab/Shift+Tab (sidebar → toolbar/ordenação → cards → paginação) sem armadilhas de foco; todo controle interativo é elemento nativo focável (`button`/`a`/`input`/`select`) com indicador de foco visível (`:focus-visible`) de contraste ≥ 3:1; cabeçalhos de filtro colapsáveis são `<button type="button" aria-expanded>` (hoje `.filter-header` é `div` clicável); `#btnToggleFilters` expõe `aria-expanded` e `aria-controls="listingSidebar"`; nenhum `div` com `onclick` sem equivalente por teclado.
+  - [ ] **Cards:** cada card tem um único link principal focável para `Hotels/Details` com nome acessível que inclui o nome do hotel; o botão de favorito é `<button type="button">` com `aria-label` ("Salvar <hotel>") e estado `aria-pressed`; o card não usa `onclick` em `div`.
+  - [ ] **Contraste AA:** todo texto e elemento interativo da listing atende 4.5:1 (texto normal) ou 3:1 (texto grande ≥ 24px ou ≥ 18.66px em negrito, e componentes/ícones de UI); a regra `color-contrast` do axe não reporta violações nas regiões da listing; pares corrigidos documentados (ex.: `.hotel-listing-caption p`, `#717171` sobre fundos claros, placeholders e badges) sem alterar a identidade visual.
+  - [ ] **Imagens:** toda `<img>` de hotel tem `alt` descritivo não vazio contendo o nome do hotel; imagens decorativas têm `alt=""` e não são o único conteúdo de um link; todas as imagens de hotéis têm `loading="lazy"`, `decoding="async"` e dimensões reservadas (`width`/`height` ou `aspect-ratio` no CSS); ícones decorativos (Font Awesome) têm `aria-hidden="true"`.
+  - [ ] **Performance:** Lighthouse mobile em `/Hotels/Listing` com resultados → CLS < 0.1; nenhuma nova biblioteca JS/CSS adicionada; nenhum erro no console; nenhum recurso da listing retorna 404; imagens não bloqueiam a renderização inicial.
+  - [ ] **Sem regressão funcional:** filtros, ordenação, paginação e estados loading/empty/error continuam funcionando (critérios das TASK-20..23); nenhuma alteração em controllers, models ou banco.
+  - [ ] **Build e evidência:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros e 0 avisos; `TEST.md` registra resumo do axe/Lighthouse, checklist de teclado, medições de contraste e CLS.
+- **Origem:** requisitos de acessibilidade e performance para listing page. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-25 - PM definir critérios de aceite e priorizar tasks 20-24
-- **Status:** `A Fazer`
-- **Priority:** Alta
-- **Branch:** `developer` (atualização de PLAN.md)
-- **Escopo permitido:** Revisão de PLAN.md, definição de ACEITE para tasks 20-24, validação de escopo vs dependências existentes.
-- **Fora de escopo:** implementação técnica (caberá ao Coder desenvolver).
+- **Status:** `Em Teste`
+- **Prioridade:** Alta
+- **Branch:** `feature/TASK-25-refinamento-backlog` (a partir de `developer`, PR para `developer`; substitui a previsão anterior de editar `developer` diretamente)
+- **Escopo permitido:** revisão de `PLAN.md`, definição/validação de critérios de aceite das TASK-20 a TASK-24, priorização e documentação de dependências; registro curto em `TEST.md`.
+- **Fora de escopo:** implementação técnica, código, views, controllers, CSS, JS (caberá ao Coder nas TASK-20..24); pareceres de QA/Security.
 - **Critérios de aceite:**
-  - [ ] PM revisou e aprovou todos os critérios de aceite das tasks 20-24.
-  - [ ] Priorização definida no sprint planejamento (ordem de execução).
-  - [ ] Dependências entre tasks identificadas e documentadas (ex.: TASK-22 depende de TASK-20/21).
-  - [ ] PLAN.md atualizado com status e branches corretos.
-  - [ ] Reunião de planejamento de sprint realizada ou backlog refinado.
+  - [x] PM revisou e aprovou (com ajustes) todos os critérios de aceite das TASK-20, 21, 22, 23 e 24, tornando-os verificáveis por máquina/inspeção.
+  - [x] Priorização definida e registrada no PLAN.md (ordem TASK-20 → 21 → 22 → 23 → 24, com justificativa).
+  - [x] Dependências entre as tasks identificadas e documentadas (grafo, ordem e matriz de arquivos/regiões para evitar sobreposição em `Listing.cshtml` e CSS).
+  - [x] PLAN.md atualizado com status e branches corretos (TASK-25 em `Em Teste` na branch `feature/TASK-25-refinamento-backlog`; TASK-20..24 seguem `A Fazer` com prioridades e dependências revisadas).
+  - [x] Reunião de planejamento substituída por backlog refinado registrado no PLAN.md em 2027-01-01 (seção "Backlog refinado").
+- **Validação (PM — 2027-01-01):** revisão feita sobre `origin/developer` @ `edd4596` (leitura de `HotelsController.Listing`, `Views/Hotels/Listing.cshtml`, `_HotelListingCard.cshtml`, `hotel-listing.css`, `hotel-listing.js` e `Hotel.cs`). Alterações restritas a `PLAN.md` e registro em `TEST.md`; nenhum código alterado e build não executado (tarefa de planejamento). Aguarda parecer de QA.
 - **Origem:** workflow PM/Coder/QA definido anteriormente; necessidade de alinhamento antes do desenvolvimento.
 
 ## TASK-26 - Exibir mensagens de validação de upload nas telas admin

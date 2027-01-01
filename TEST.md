@@ -331,3 +331,15 @@
 - O harness não testou remoção de imagens antigas do disco via `ImagesToDelete` (comportamento pré-existente: só remove da lista) nem falha de I/O/banco durante a gravação (limpeza tudo-ou-nada conferida por revisão de código).
 - Os arquivos não rastreados `tests/Tests.cs`, `tests/Projeto-Api-Tests.csproj` e `build_output.txt` foram preservados sem alteração.
 - **Segurança:** não avaliada nesta etapa; parecer pendente em `SECURITY.md`.
+
+## Ciclo TASK-25 - Refinamento do backlog das TASK-20 a TASK-24 (planejamento)
+
+- **Data:** 2027-01-01
+- **Task / Branch:** `feature/TASK-25-refinamento-backlog` (a partir de `developer` @ `edd4596`, PR para `developer`)
+- **Natureza:** tarefa de planejamento (PM). Nenhum código, view, controller, CSS ou JS foi alterado; build e testes automatizados não se aplicam a esta entrega.
+- **Escopo revisado:** `origin/developer` @ `edd4596` — `PLAN.md` (TASK-20 a TASK-25), `Controllers/HotelsController.cs` (action `Listing`), `Views/Hotels/Listing.cshtml`, `Views/Hotels/_HotelListingCard.cshtml`, `wwwroot/css/Hotels/hotel-listing.css`, `wwwroot/css/Flights/flights-listing.css`, `wwwroot/js/Hotels/hotel-listing.js`, `Models/Hotels/Hotel.cs` e referências de carregamento de CSS nas views.
+- **Artefatos:** `PLAN.md` — seção "Backlog refinado — decisão de 2027-01-01 (TASK-25)" (baseline B1–B7, decisões D1–D8, convenções de URL/DOM, ordem priorizada, dependências, matriz de propriedade de arquivos) e blocos das TASK-20 a TASK-25 atualizados (critérios de aceite, prioridades, dependências e branch/status da TASK-25). `TEST.md` — este registro.
+- **Decisão de refinamento:** backlog refinado em 2027-01-01, sem reunião; ordem vinculante **TASK-20 → TASK-21 → TASK-22 → TASK-23 → TASK-24**. TASK-25 passa a `Em Teste`; TASK-20 a TASK-24 permanecem `A Fazer`.
+- **Achados relevantes da revisão (detalhados em `PLAN.md`):** filtros e sort da listing existem no HTML mas estão ocultos por `hotel-listing.css:58-60`; o skeleton via `ViewData["Loading"]` nunca é ativado; `sortOrder` enviado pela view (`rating`, `name_asc`, `name_desc`) não é reconhecido pelo controller; `freebies` não é aplicado à consulta e "Estrelas" filtra `Hotel.Rating` em vez de `Hotel.Stars`; a paginação só preserva `location`; `home.css` não é carregado pela listing (os estilos ficam em `hotel-listing.css`).
+- **Limitações:** não houve execução da aplicação nem auditoria axe/Lighthouse nesta etapa (fora do escopo de planejamento); os critérios que dependem dessas verificações ficam para as TASK-20 a TASK-24 e seus pareceres de QA/Security.
+- **Pareceres:** QA e Security não emitidos nesta entrega (restritos ao papel PM).
