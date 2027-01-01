@@ -104,9 +104,9 @@
 - **Validação:** build 0/0; app real + `travel_tester` como admin. Sem token: 12 ações retornam 400 sem alterar o banco. Com token: tasks (criar/atualizar/excluir), exclusão em massa, `DeleteFlight`/`DeleteHotel` e `SalvarAdmin` funcionam. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-09 - Validar uploads de imagem no AdminController
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-09-validacao-uploads` (implementação integrada em `developer` via PR #18, commit `78ebfda`, merge `5aa5fc6`; registros de teste/QA na branch via PR #23)
+- **Branch:** `fix/TASK-09-validacao-uploads` (integrada via PR #23/#18; implementação em `developer` via PR #18, commit `78ebfda`, merge `5aa5fc6`)
 - **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers necessários — incluindo `Services/ImageUploadValidator.cs` criado no PR #18 e consumido exclusivamente pelo `AdminController`.
 - **Fora de escopo:** views, models, banco e demais controllers.
 - **Critérios de aceite:**
@@ -117,7 +117,7 @@
   - [x] Projeto compila sem erros.
 - **Validação (Developers):** implementação integrada em `developer` pelo PR #18 (https://github.com/RennanRangel/TravelSys/pull/18), com `Services/ImageUploadValidator.cs` e uso nos quatro fluxos de upload do `AdminController`. Revalidado em `a0def44`: `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 17/17 aprovados. Pareceres de teste, QA e segurança pendentes.
 - **Validação (QA — 2027-01-01):** build 0 erros / 0 avisos; `dotnet test` 17/17 (10 casos de segurança + 7 placeholders não rastreados); harness temporário com app real (SQLite em memória) exercitou os 4 fluxos de upload: 17/17 cenários aprovados. Parecer de teste e QA `Aprovado` (`TEST.md`, `QA.md`).
-- **Validação (Security — 2027-01-01):** parecer `Liberado` em `SECURITY.md` sobre o diff `78ebfda` (PR #18), sem achados Críticos/Altos; autorização, CSRF, extensão + magic bytes, limite de 5 MB, limite de 7 da galeria, nomes GUID e gravação condicional conferidos. `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive`: nenhum pacote vulnerável. Achados Baixos registrados como **TASK-27** e **TASK-28** (backlog, não bloqueiam). **Os três pareceres (`TEST.md`, `QA.md`, `SECURITY.md`) estão prontos e a task aguarda apenas a aprovação manual do usuário; nenhum merge foi feito.**
+- **Validação (Security — 2027-01-01):** parecer `Liberado` em `SECURITY.md` sobre o diff `78ebfda` (PR #18), sem achados Críticos/Altos; autorização, CSRF, extensão + magic bytes, limite de 5 MB, limite de 7 da galeria, nomes GUID e gravação condicional conferidos. `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive`: nenhum pacote vulnerável. Achados Baixos registrados como **TASK-27** e **TASK-28** (backlog, não bloqueiam). **Os três pareceres (`TEST.md`, `QA.md`, `SECURITY.md`) aprovados; aprovação explícita do usuário registrada e task concluída via PR #23/#18.**
 - **Achado relacionado (fora do escopo):** **TASK-26** (mensagens de validação de upload não renderizadas em algumas views admin).
 
 ## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
