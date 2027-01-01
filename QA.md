@@ -184,3 +184,35 @@
 
 ### Parecer
 - `Aprovado` — `Dentro do Escopo`. Implementação atende aos cinco critérios com evidência de build, testes e execução real dos quatro fluxos. Próximo passo: parecer de segurança (`SECURITY.md`).
+
+## TASK-25 - Refinamento do backlog das TASK-20 a TASK-24 (planejamento)
+- **PR / Task:** `feature/TASK-25-refinamento-backlog` (PR #28, base `developer`, commit `8011ca1`).
+- **Natureza:** tarefa de planejamento (PM), docs-only.
+- **Escopo:** `Dentro do Escopo`.
+- **Data:** 2027-01-01.
+
+### Conferência diff × PLAN.md × TEST.md × código
+- `git diff --name-status origin/developer...HEAD` (`edd4596..8011ca1`): somente `M PLAN.md` (+163/−57) e `M TEST.md` (+12). Nenhum arquivo de código, Razor, CSS, JS, model, migration ou dependência foi alterado. PR #28 aberto com base `developer`.
+- **Status:** único status alterado no `PLAN.md` foi TASK-25 (`A Fazer` → `Em Teste`). TASK-20 a TASK-24 permanecem `A Fazer`; prioridades, branches, dependências e critérios foram revisados apenas nessas cinco tasks e na TASK-25. Demais tasks (01–19, 26–28) intactas.
+- **Critérios das TASK-20 a TASK-24:** os cinco blocos têm status, prioridade, branch, dependência, escopo permitido, fora de escopo, critérios verificáveis por HTTP/DOM/CSS/inspeção e critério de build + evidência em `TEST.md`.
+- **Ordem e dependências:** tabela, grafo e blocos das tasks consistentes — cadeia 20 → 21 → 22 → 23 → 24; arestas 20→21, 20→22, 21→22, 21→23, {20,21,22,23}→24; matriz de propriedade cobre controller, view/partial, CSS e JS sem sobreposição.
+- **Baseline B1–B7 conferido no código de `origin/developer` @ `edd4596`:**
+  - B1: `HotelsController.Listing` retorna `View("Listing", paginatedHotels)`; nenhum `fetch`/`XMLHttpRequest`/`pushState` em `wwwroot/js/Hotels/*.js`; `ViewData["Loading"]` só aparece em `Listing.cshtml:302` (nunca atribuído no controller).
+  - B2: `hotel-listing.css:58-60` oculta `.category-tabs-bar`, `.listing-sidebar`, `.listing-search-bar`, `.results-info` e `.property-grid`; carrosséis `#hotel-search-results`, `#recommended-hotels`, `#affordable-hotels` e "Que bom que você voltou!" presentes em `Listing.cshtml`.
+  - B3: `select[name="sortOrder"]` (`Listing.cshtml:280-287`) envia `price_asc`, `price_desc`, `rating`, `name_asc`, `name_desc`; `switch` do controller só trata `price_desc` e `rating_desc`.
+  - B4: `freebies` é recebido e não aplicado; `amenities` usa `Contains` com termos fixos (`24hr front desk`, `Air-conditioned`, `Fitness`, `Pool`); `name="rating"` valores 1–5 filtra `Hotel.Rating >= minRate`; `Hotel.Stars` (`int?`) existe.
+  - B5: paginação (`Listing.cshtml:376-397`) preserva apenas `location` e `pageNumber`.
+  - B6: `Listing.cshtml:11-14` carrega `flights-listing.css` e `hotel-listing.css`; `home.css` só é carregado em `Index`, `Findstays` e `Findflight`.
+  - B7: `Hotel` tem `Price`, `Rating`, `Reviews`, `Stars`, `Name`, `Amenities`, `Type`, `Location`; não há campo de data de disponibilidade nem de popularidade (`CheckIn`/`CheckOut` em `Hotel` são strings de apresentação, não datas de busca).
+- **Observações não bloqueantes (redação, sem contradição com o código):**
+  - TASK-23 cita consolidar os textos duplicados de `Listing.cshtml:227` e `:319-323`, que a TASK-21 já remove ao eliminar os carrosséis/`.property-grid`; o critério permanece válido como garantia de empty state único.
+  - Em TASK-23, "Não depende de: TASK-22 (feita depois por prioridade...)" tem redação ambígua; a tabela e o grafo deixam claro que TASK-22 é 3ª e TASK-23 é 4ª, com TASK-23 podendo iniciar após a TASK-21 se a TASK-22 atrasar.
+  - TASK-21 já exige que a mudança do `select[name="sortOrder"]` dispare a atualização assíncrona antes de a TASK-22 refinar opções/mapeamento; a matriz atribui à TASK-21 apenas o container da toolbar e à TASK-22 a edição do select.
+
+### Verificação executada por QA
+- `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos.
+- `dotnet test Projeto-Hotel-Aviao.sln` → 10/10 aprovados (0 falhas), somente `Tests/` rastreados.
+- Nenhuma aplicação em execução, banco ou auditoria axe/Lighthouse foi acessada: diff docs-only.
+
+### Parecer
+- `Aprovado` — `Dentro do Escopo`. Refinamento das TASK-20 a TASK-24 está completo, verificável, coerente com o código de `developer` e sem alteração indevida de status. Próximo passo: TASK-25 → `Em Revisão`; segue para Security e aprovação manual. Sem merge.
