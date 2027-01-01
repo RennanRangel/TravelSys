@@ -104,17 +104,21 @@
 - **Validação:** build 0/0; app real + `travel_tester` como admin. Sem token: 12 ações retornam 400 sem alterar o banco. Com token: tasks (criar/atualizar/excluir), exclusão em massa, `DeleteFlight`/`DeleteHotel` e `SalvarAdmin` funcionam. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-09 - Validar uploads de imagem no AdminController
-- **Status:** `A Fazer`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-09-validacao-uploads` (a criar)
-- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers privados necessários.
+- **Branch:** `fix/TASK-09-validacao-uploads` (implementação integrada em `developer` via PR #18, commit `78ebfda`, merge `5aa5fc6`; registros de teste/QA na branch via PR #23)
+- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers necessários — incluindo `Services/ImageUploadValidator.cs` criado no PR #18 e consumido exclusivamente pelo `AdminController`.
 - **Fora de escopo:** views, models, banco e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
-  - [ ] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
-  - [ ] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
-  - [ ] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
-  - [ ] Projeto compila sem erros.
+  - [x] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
+  - [x] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
+  - [x] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
+  - [x] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
+  - [x] Projeto compila sem erros.
+- **Validação (Developers):** implementação integrada em `developer` pelo PR #18 (https://github.com/RennanRangel/TravelSys/pull/18), com `Services/ImageUploadValidator.cs` e uso nos quatro fluxos de upload do `AdminController`. Revalidado em `a0def44`: `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 17/17 aprovados. Pareceres de teste, QA e segurança pendentes.
+- **Validação (QA — 2027-01-01):** build 0 erros / 0 avisos; `dotnet test` 17/17 (10 casos de segurança + 7 placeholders não rastreados); harness temporário com app real (SQLite em memória) exercitou os 4 fluxos de upload: 17/17 cenários aprovados. Parecer de teste e QA `Aprovado` (`TEST.md`, `QA.md`).
+- **Validação (Security — 2027-01-01):** parecer `Liberado` em `SECURITY.md` sobre o diff `78ebfda` (PR #18), sem achados Críticos/Altos; autorização, CSRF, extensão + magic bytes, limite de 5 MB, limite de 7 da galeria, nomes GUID e gravação condicional conferidos. `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive`: nenhum pacote vulnerável. Achados Baixos registrados como **TASK-27** e **TASK-28** (backlog, não bloqueiam). **Os três pareceres (`TEST.md`, `QA.md`, `SECURITY.md`) estão prontos e a task aguarda apenas a aprovação manual do usuário; nenhum merge foi feito.**
+- **Achado relacionado (fora do escopo):** **TASK-26** (mensagens de validação de upload não renderizadas em algumas views admin).
 
 ## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
 - **Status:** `Concluído`
@@ -347,6 +351,46 @@ Modelo de task - copie e preencha:
   - [ ] PLAN.md atualizado com status e branches corretos.
   - [ ] Reunião de planejamento de sprint realizada ou backlog refinado.
 - **Origem:** workflow PM/Coder/QA definido anteriormente; necessidade de alinhamento antes do desenvolvimento.
+
+## TASK-26 - Exibir mensagens de validação de upload nas telas admin
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `fix/TASK-26-feedback-validacao-uploads` (a criar)
+- **Escopo permitido:** `Views/Admin/GestaoViagens.cshtml`, `Views/Admin/GestaoHospedagens.cshtml`, `Views/Admin/EditFlight.cshtml` e `Views/Admin/EditHotel.cshtml` (bloco de `asp-validation-summary` e/ou spans de validação para os campos de upload, sem alterar regras de negócio).
+- **Fora de escopo:** controllers, models, banco, JS e validação server-side já implementada na TASK-09.
+- **Critérios de aceite:**
+  - [ ] Ao rejeitar upload em `CreateFlight`, a página de gestão de viagens exibe a mensagem de validação ao usuário.
+  - [ ] Ao rejeitar upload em `UpdateFlight`, os erros de campo da galeria/logo/imagem principal são exibidos (hoje `EditFlight` só tem `ModelOnly`).
+  - [ ] Ao rejeitar upload em `UpdateHotel`, `EditHotel` exibe as mensagens de validação.
+  - [ ] `CreateHotel` continua exibindo as mensagens como hoje.
+  - [ ] Projeto compila sem erros e sem mudança de comportamento da validação server-side.
+- **Origem:** achado de UX da QA na TASK-09 (2027-01-01). Em execução, as rejeições eram aplicadas no servidor sem gravar arquivos/registros, mas a mensagem não era renderizada nessas telas; views estavam fora do escopo da TASK-09.
+
+## TASK-27 - Não expor detalhes de I/O na mensagem de falha de upload
+- **Status:** `A Fazer`
+- **Prioridade:** Baixa
+- **Branch:** `fix/TASK-27-mensagem-generica-upload` (a criar)
+- **Escopo permitido:** `Services/ImageUploadValidator.cs` (`SaveValidatedImagesAsync`), apenas o tratamento de erro devolvido ao chamador.
+- **Fora de escopo:** `Controllers/AdminController.cs`, views, models, banco.
+- **Critérios de aceite:**
+  - [ ] Falha de I/O (`IOException`/`UnauthorizedAccessException`) devolve mensagem genérica ao `ModelState`, sem `ex.Message`, caminho absoluto do servidor ou nome de arquivo.
+  - [ ] Detalhe técnico, se necessário, vai apenas para log do servidor.
+  - [ ] Limpeza dos arquivos já criados no request continua acontecendo.
+  - [ ] Projeto compila sem erros e sem avisos.
+- **Origem:** achado de severidade Baixa no parecer de segurança da TASK-09 (`SECURITY.md`, 2027-01-01); não bloqueia a TASK-09.
+
+## TASK-28 - Validação profunda de imagens e nosniff nos uploads
+- **Status:** `A Fazer`
+- **Prioridade:** Baixa
+- **Branch:** `fix/TASK-28-validacao-profunda-imagens` (a criar)
+- **Escopo permitido:** `Services/ImageUploadValidator.cs` (decodificação/re-encode da imagem), `Program.cs` (header `X-Content-Type-Options: nosniff` para `wwwroot/images/uploads` ou global) e `Projeto-Hotel-Aviao.csproj` se for necessária biblioteca de imagem.
+- **Fora de escopo:** views, models, banco, regras de negócio.
+- **Critérios de aceite:**
+  - [ ] Arquivo cujo corpo não decodifica como imagem real (ex.: poliglota com header JPEG/PNG/WebP + HTML) é rejeitado ou regravado como imagem limpa.
+  - [ ] Respostas de upload enviam `X-Content-Type-Options: nosniff`.
+  - [ ] Extensões, limite de 5 MB, limite de 7 da galeria e nome GUID continuam funcionando.
+  - [ ] Projeto compila sem erros e sem avisos.
+- **Origem:** achado de severidade Baixa no parecer de segurança da TASK-09 (`SECURITY.md`, 2027-01-01); não bloqueia a TASK-09.
 
 <!--
 -->

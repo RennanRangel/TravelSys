@@ -119,3 +119,53 @@
   - CSRF nos POSTs administrativos eliminado: endpoints JSON e de formulário agora exigem token (400 sem token, confirmado em execução).
   - Nenhum outro `fetch`/AJAX POST no JS admin ficou sem token (grep completo em `wwwroot/js/Admin`).
 - **Veredito:** `Liberado`.
+
+## TASK-09 - Validar uploads de imagem no AdminController
+- **PR / Task:** `fix/TASK-09-validacao-uploads` (PR #23, registros em docs na branch) — implementação integrada em `developer` via PR #18 (commit `78ebfda`, merge `5aa5fc6`).
+- **Data:** 2027-01-01.
+- **Status:** `Liberado`
+- **Arquivos revisados:** diff de código de `78ebfda` — `Controllers/AdminController.cs` (`UploadsPath`, `AddValidatedUpload`, `ReadGalleryPaths`, `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e `Services/ImageUploadValidator.cs` (novo, 209 linhas). Confirmado por `git show --name-only 78ebfda`: nenhum outro arquivo de código, view, config ou dependência foi alterado.
+- **Escopo da checagem:** upload de arquivos (extensão, assinatura, tamanho, nome/path traversal, limite da galeria, gravação condicional), exposição de erros, entrada não confiável, autenticação/autorização, CSRF, segredos e dependências.
+
+### Controles verificados
+
+| Controle | Evidência no diff | Situação |
+|---|---|---|
+| Autorização | `[Authorize(Roles = "Admin")]` na classe (linha 14); as quatro ações de upload são `[HttpPost]` no mesmo controller. | OK |
+| CSRF | `[ValidateAntiForgeryToken]` em `CreateFlight` (496), `UpdateFlight` (756), `CreateHotel` (640) e `UpdateHotel` (894). | OK |
+| Extensão | Lista fechada `AllowedExtensions` (`.jpg`, `.jpeg`, `.png`, `.webp`), comparação `OrdinalIgnoreCase`, derivada de `Path.GetExtension` (não do nome inteiro). `.gif`/`.html`/`.svg`/`.cshtml` rejeitados antes de qualquer gravação. | OK |
+| Conteúdo (magic bytes) | `DetectType` confere assinatura JPEG (`FF D8 FF`), PNG (8 bytes) e WebP (`RIFF....WEBP`); a extensão precisa ser compatível com o tipo detectado (`expected` × `detected`). Bloqueia HTML/SVG disfarçado de `.jpg` e extensão divergente do conteúdo. | OK (ver TASK-28) |
+| Tamanho | `MaxFileSize = 5 MB`: checado em `file.Length` antes de ler o conteúdo e recontado durante a cópia (`total > MaxFileSize` lança e dispara a limpeza). Leitura do header limitada a 12 bytes e restaura `Position = 0`. | OK |
+| Gravação condicional | Todos os arquivos (logo/main/galeria) são validados antes de `SaveValidatedImagesAsync`; a gravação só ocorre dentro de `if (ModelState.IsValid)`. | OK |
+| Limite da galeria | `Create*`: `galleryFiles.Count > 7` rejeita antes de gravar. `Update*`: `galleryPaths.Count + galleryFiles.Count > 7` (galeria atual menos `ImagesToDelete`) antes de gravar. | OK |
+| Nomes / path traversal | Nome final é `Guid.NewGuid().ToString("N")` + extensão canônica vinda do tipo detectado; `FileMode.CreateNew` em pasta fixa `wwwroot/images/uploads`. Nome original nunca compõe o caminho. `DeleteUploadedImages` usa `Path.GetFileName` e só apaga dentro da pasta de uploads; `DeleteFilesByFullPath` só apaga caminhos criados no próprio request. | OK |
+| Tudo-ou-nada | Falha de validação em qualquer arquivo invalida o `ModelState` e nada é gravado. Falha de I/O remove os arquivos já criados; `DbUpdateException`/`DbUpdateConcurrencyException` removem os arquivos novos e não persistem o registro. | OK |
+| Exposição de erros | `DbUpdateException` retorna mensagem genérica; nenhum stack trace/SQL no corpo. Ressalva: `SaveValidatedImagesAsync` concatena `ex.Message` de `IOException`/`UnauthorizedAccessException` na mensagem de validação (ver TASK-27, severidade Baixa). | OK com ressalva |
+| Segredos / injeção | Nenhum segredo, token, senha ou string de conexão no diff; sem `Html.Raw`, `FromSqlRaw`, `ExecuteSqlRaw` ou log de dados sensíveis no trecho. | OK |
+
+### Achados
+
+| Severidade | Arquivo/Trecho | Risco | Correção recomendada |
+|---|---|---|---|
+| Baixa | `Services/ImageUploadValidator.cs` (linha 146, `SaveValidatedImagesAsync`) | Em falha de I/O, `ex.Message` (que pode conter o caminho absoluto do servidor, ex.: `Could not find a part of the path 'C:\...\wwwroot\images\uploads\...'`) é devolvido em `SavedImagesResult.Error` e vai para o `ModelState`; em `CreateHotel`, que tem `asp-validation-summary="All"`, aparece na tela. Acesso restrito a admin autenticado; sem stack trace. | **TASK-27**: registrar o detalhe apenas em log e devolver mensagem genérica ao usuário. Não bloqueia a TASK-09. |
+| Baixa | `Services/ImageUploadValidator.cs` (`TryValidateImage`/`DetectType`, linhas 45-88) | A validação é só de assinatura (12 primeiros bytes), não decodifica a imagem. Um poliglota com header JPEG/PNG/WebP válido e payload acrescentado (ex.: HTML) é aceito. O impacto é limitado: é gravado com extensão canônica e servido pelo StaticFileMiddleware com `Content-Type` de imagem; o nome é GUID e o upload exige admin. Ainda assim, é defesa incompleta contra conteúdo ativo. | **TASK-28**: decodificar/re-encodar a imagem com biblioteca dedicada (rejeitando arquivo que não decodifica) e/ou garantir `X-Content-Type-Options: nosniff` nas respostas de upload. Não bloqueia a TASK-09. |
+| Baixa (informativa) | `Controllers/AdminController.cs` (`ImagesToDelete` em `UpdateFlight`/`UpdateHotel`) | Remover imagem da galeria só tira o caminho da lista; o arquivo antigo permanece em `wwwroot/images/uploads` (órfãos). Comportamento pré-existente, sem execução de código ou exposição de dados; apenas acúmulo de disco. | Limpeza periódica ou remoção do arquivo antigo após `SaveChanges`, com validação de que o caminho está dentro de `UploadsPath`. Pode ser tratado junto com a TASK-27/28. |
+
+Nenhum achado `Crítico` ou `Alto` introduzido ou remanescente no diff da TASK-09.
+
+### Dependências
+- `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` (2027-01-01, fonte nuget.org): **"O projeto fornecido `Projeto-Hotel-Aviao` não tem nenhum pacote vulnerável, considerando as fontes atuais."**
+- O PR #18 não adicionou nem alterou pacotes (`Projeto-Hotel-Aviao.csproj` fora do diff). `ImageUploadValidator` usa apenas BCL/ASP.NET Core.
+- Os advisories registrados anteriormente neste documento (TASK-06) não aparecem mais porque as dependências vulneráveis foram removidas/atualizadas na `developer` (PR #15, merge `5212de9`); a lista resolvida hoje tem `MySqlConnector` 2.6.2 e não inclui mais `SQLitePCLRaw`, `Microsoft.AspNetCore.Authentication.Cookies` 2.2.0 nem os `System.*` 4.3.0/4.5.0 citados.
+
+### Segredos
+- Nenhum segredo, credencial, token ou string de conexão adicionado pelo diff. Nenhum `.env`/`appsettings*.json` alterado.
+
+### Observações (fora do diff, pré-existentes)
+- `GalleryImages`, `Logo`, `MainImage` e `ImagesToDelete` continuam vindo de campos ocultos do formulário via model binding. Um admin poderia gravar caminhos/URLs arbitrários nesses campos (inclusive persistir o caminho antigo ao remover da galeria sem excluir o arquivo). É autoconfiguração do próprio admin, não escalada de privilégio; recomendação futura: reidratar a galeria do banco pelo `id` no servidor.
+- O limite é de 5 MB por arquivo; um POST com logo + imagem principal + 7 da galeria pode chegar a 45 MB. O limite padrão de corpo do Kestrel (30 MB) rejeita a requisição antes do controller; não há amplificação de privilégio (rota admin, CSRF exigido). Se o produto quiser aceitar os 9 arquivos no limite, será preciso configurar `FormOptions`/Kestrel de forma explícita.
+- O diff **elimina** vetores do código anterior: antes, qualquer extensão (inclusive `.html`/`.svg`) e qualquer tamanho eram aceitos e gravados com o nome original concatenado ao GUID; agora há lista fechada, checagem de conteúdo, limite de tamanho, extensão canônica e nome GUID.
+
+### Parecer
+- `Liberado` — nenhum achado Crítico/Alto; controles de autorização, CSRF, validação de extensão/conteúdo/tamanho, limite da galeria, nome seguro e gravação condicional conferidos no diff `78ebfda`. Achados de severidade Baixa registrados como **TASK-27** e **TASK-28** no `PLAN.md` (backlog, não bloqueiam esta task).
+- Com o parecer de segurança, os três pareceres da TASK-09 (`TEST.md`, `QA.md` e `SECURITY.md`) estão prontos. **Não autorizo merge:** a task segue para **aprovação manual do usuário**.
