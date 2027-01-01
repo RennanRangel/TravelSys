@@ -2,10 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
+using ProjetoHotelAviao.Services.Email;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection("Email"));
+builder.Services.AddScoped<IEmailSender, EmailService>();
 
 string mySqlConnection = builder.Configuration.GetConnectionString("DefaultDatabase") 
     ?? throw new InvalidOperationException("Connection string 'DefaultDatabase' not found.");
@@ -69,10 +72,15 @@ app.UseAuthorization();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}");
-    using (var scope = app.Services.CreateScope())
+    if (!string.Equals(app.Configuration["Database:RunInitializer"], "false", StringComparison.OrdinalIgnoreCase))
     {
-        var services = scope.ServiceProvider;
-        await DbInitializer.Initialize(services);
+        using (var scope = app.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            await DbInitializer.Initialize(services);
+        }
     }
 
 app.Run();
+
+public partial class Program { }

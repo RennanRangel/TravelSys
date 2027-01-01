@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using ProjetoHotelAviao.Data;
 using ProjetoHotelAviao.Models;
+using System.Data;
 using System.Security.Claims;
 
 namespace ProjetoHotelAviao.Controllers;
@@ -327,6 +328,7 @@ public class FlightsController : Controller
             TempData["Error"] = "Selecione a data de ida antes de concluir a reserva.";
             return RedirectToAction(nameof(Listing), new { adults, children, infants, pets });
         }
+        var departureDay = departureDate.Value.Date;
         if (!FlightDatesAreValid(departureDate, returnDate, out var dateError))
         {
             TempData["Error"] = dateError;
@@ -338,33 +340,11 @@ public class FlightsController : Controller
         infants = Math.Clamp(infants, 0, 9);
         pets = Math.Clamp(pets, 0, 9);
         var passengerCount = adults + children + infants;
-        var scheduleIsValid = departureDate.HasValue && FlightOperatesOn(flight, departureDate.Value.Date);
+        var scheduleIsValid = FlightOperatesOn(flight, departureDay);
         var returnIsValid = !returnDate.HasValue ||
-            (volta && returnDate.Value.Date >= departureDate.Value.Date && flight.TripType == "Round trip" &&
+            (volta && returnDate.Value.Date >= departureDay && flight.TripType == "Round trip" &&
              FlightOperatesOn(flight, returnDate.Value.Date));
-        var bookedPassengers = await _context.Bookings
-            .Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
-                (booking.TravelDate == departureDate!.Value.Date || booking.ReturnTravelDate == departureDate.Value.Date))
-            .SumAsync(booking => (int?)booking.PassengerCount) ?? 0;
-        var bookedPets = await _context.Bookings
-            .Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
-                (booking.TravelDate == departureDate!.Value.Date || booking.ReturnTravelDate == departureDate.Value.Date))
-            .SumAsync(booking => (int?)booking.PetCount) ?? 0;
-        var returnBookedPassengers = returnDate.HasValue
-            ? await _context.Bookings.Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
-                    (booking.TravelDate == returnDate.Value.Date || booking.ReturnTravelDate == returnDate.Value.Date))
-                .SumAsync(booking => (int?)booking.PassengerCount) ?? 0
-            : 0;
-        var returnBookedPets = returnDate.HasValue
-            ? await _context.Bookings.Where(booking => booking.FlightId == flightId && booking.Status != "Cancelled" &&
-                    (booking.TravelDate == returnDate.Value.Date || booking.ReturnTravelDate == returnDate.Value.Date))
-                .SumAsync(booking => (int?)booking.PetCount) ?? 0
-            : 0;
-        var hasPassengerCapacity = flight.SeatCapacity <= 0 || flight.SeatCapacity - bookedPassengers >= passengerCount;
-        var hasReturnPassengerCapacity = !returnDate.HasValue || flight.SeatCapacity <= 0 || flight.SeatCapacity - returnBookedPassengers >= passengerCount;
-        if (!scheduleIsValid || !returnIsValid || !hasPassengerCapacity ||
-            flight.PetCapacity - bookedPets < pets ||
-            (returnDate.HasValue && (!hasReturnPassengerCapacity || flight.PetCapacity - returnBookedPets < pets)))
+        if (!scheduleIsValid || !returnIsValid)
         {
             TempData["Error"] = "A disponibilidade deste voo mudou. Escolha outro voo ou ajuste a quantidade de viajantes.";
             return RedirectToAction(nameof(Listing));
@@ -402,11 +382,91 @@ public class FlightsController : Controller
             IsRoundTrip = volta
         };
 
+        // Livro de capacidade por (voo, data): cada data consumida é reservada por UPDATE condicional atômico
+        // dentro da mesma transação da reserva. Se qualquer data falhar, o rollback desfaz as anteriores.
+        await using var transaction = await _context.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted);
+        var consumedDates = new List<DateTime> { departureDay };
+        if (returnDate.HasValue)
+        {
+            consumedDates.Add(returnDate.Value.Date);
+        }
+
+        foreach (var consumedDate in consumedDates)
+        {
+            var reserved = await TryReserveFlightDateCapacityAsync(
+                _context, flightId, consumedDate, passengerCount, pets, flight.SeatCapacity, flight.PetCapacity);
+            if (!reserved)
+            {
+                await transaction.RollbackAsync();
+                TempData["Error"] = "A disponibilidade deste voo mudou. Escolha outro voo ou ajuste a quantidade de viajantes.";
+                return RedirectToAction(nameof(Listing));
+            }
+        }
+
         _context.Bookings.Add(booking);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         TempData["TicketId"] = booking.Id;
         return RedirectToAction("Ticket");
+    }
+
+    private static async Task<bool> TryReserveFlightDateCapacityAsync(
+        ApplicationDbContext context,
+        int flightId,
+        DateTime travelDate,
+        int passengers,
+        int pets,
+        int seatCapacity,
+        int petCapacity)
+    {
+        var date = travelDate.Date;
+        for (var attempt = 0; attempt < 5; attempt++)
+        {
+            var affected = await context.Database.ExecuteSqlInterpolatedAsync($@"
+                UPDATE FlightDateCapacities
+                SET ReservedPassengers = ReservedPassengers + {passengers},
+                    ReservedPets = ReservedPets + {pets}
+                WHERE FlightId = {flightId} AND TravelDate = {date}
+                  AND ({seatCapacity} <= 0 OR ReservedPassengers + {passengers} <= {seatCapacity})
+                  AND ReservedPets + {pets} <= {petCapacity}");
+
+            if (affected > 0) return true;
+
+            var rowExists = await context.FlightDateCapacities
+                .AsNoTracking()
+                .AnyAsync(c => c.FlightId == flightId && c.TravelDate == date);
+            if (rowExists) return false;
+
+            // A linha ainda não existe: a primeira reserva só pode ser criada se couber integralmente.
+            if ((seatCapacity > 0 && passengers > seatCapacity) || pets > petCapacity)
+            {
+                return false;
+            }
+
+            context.FlightDateCapacities.Add(new FlightDateCapacity
+            {
+                FlightId = flightId,
+                TravelDate = date,
+                ReservedPassengers = passengers,
+                ReservedPets = pets
+            });
+
+            try
+            {
+                await context.SaveChangesAsync();
+                return true;
+            }
+            catch (DbUpdateException)
+            {
+                // Outra requisição criou a linha entre o UPDATE e o INSERT: desfaz o INSERT local e repete o UPDATE.
+                var added = context.ChangeTracker.Entries<FlightDateCapacity>()
+                    .LastOrDefault(e => e.State == EntityState.Added);
+                if (added != null) added.State = EntityState.Detached;
+            }
+        }
+
+        return false;
     }
 
     private static bool FlightDatesAreValid(DateTime? departureDate, DateTime? returnDate, out string? error)

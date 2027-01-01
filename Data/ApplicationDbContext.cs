@@ -13,6 +13,7 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
     }
 
     public DbSet<Flight> Flights { get; set; }
+    public DbSet<FlightDateCapacity> FlightDateCapacities { get; set; }
     public DbSet<Hotel> Hotels { get; set; }
     public DbSet<Booking> Bookings { get; set; }
     public DbSet<HotelBooking> HotelBookings { get; set; }
@@ -25,5 +26,18 @@ public class ApplicationDbContext : IdentityDbContext<ApplicationUser, IdentityR
         base.OnModelCreating(builder);
         
         builder.Entity<Administrator>().ToTable("Administrators");
+
+        builder.Entity<FlightDateCapacity>(entity =>
+        {
+            entity.ToTable("FlightDateCapacities");
+            entity.HasKey(e => new { e.FlightId, e.TravelDate });
+            entity.Property(e => e.TravelDate).HasColumnType("date");
+            entity.Property(e => e.ReservedPassengers).HasDefaultValue(0);
+            entity.Property(e => e.ReservedPets).HasDefaultValue(0);
+            entity.HasOne(e => e.Flight)
+                .WithMany()
+                .HasForeignKey(e => e.FlightId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
     }
 }

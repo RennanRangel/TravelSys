@@ -97,6 +97,15 @@
         </div>
     </header>
 
+    @if (TempData["Error"] is string errorMessage)
+    {
+        <div class="alert alert-danger d-flex align-items-center gap-2" role="alert"><i class="fas fa-circle-exclamation" aria-hidden="true"></i> @errorMessage</div>
+    }
+    @if (TempData["Success"] is string successMessage)
+    {
+        <div class="alert alert-success d-flex align-items-center gap-2" role="status"><i class="fas fa-circle-check" aria-hidden="true"></i> @successMessage</div>
+    }
+
     <section class="hotel-details-gallery" aria-label="Fotos de @Model.Name">
         <div class="hotel-gallery-main"><img src="@mainImage" alt="Vista principal de @Model.Name" onerror="this.onerror=null;this.src='@hotelFallbacks[0]'" /></div>
         <div class="hotel-gallery-thumbnails">

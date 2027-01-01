@@ -436,6 +436,29 @@ namespace ProjetoHotelAviao.Migrations
                     b.ToTable("Flights");
                 });
 
+            modelBuilder.Entity("ProjetoHotelAviao.Models.FlightDateCapacity", b =>
+                {
+                    b.Property<int>("FlightId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TravelDate")
+                        .HasColumnType("date");
+
+                    b.Property<int>("ReservedPassengers")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("ReservedPets")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("FlightId", "TravelDate");
+
+                    b.ToTable("FlightDateCapacities", (string)null);
+                });
+
             modelBuilder.Entity("ProjetoHotelAviao.Models.Hotel", b =>
                 {
                     b.Property<int>("Id")
@@ -671,6 +694,17 @@ namespace ProjetoHotelAviao.Migrations
                 });
 
             modelBuilder.Entity("ProjetoHotelAviao.Models.Booking", b =>
+                {
+                    b.HasOne("ProjetoHotelAviao.Models.Flight", "Flight")
+                        .WithMany()
+                        .HasForeignKey("FlightId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Flight");
+                });
+
+            modelBuilder.Entity("ProjetoHotelAviao.Models.FlightDateCapacity", b =>
                 {
                     b.HasOne("ProjetoHotelAviao.Models.Flight", "Flight")
                         .WithMany()
