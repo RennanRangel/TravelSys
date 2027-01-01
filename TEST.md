@@ -331,3 +331,28 @@
 - O harness não testou remoção de imagens antigas do disco via `ImagesToDelete` (comportamento pré-existente: só remove da lista) nem falha de I/O/banco durante a gravação (limpeza tudo-ou-nada conferida por revisão de código).
 - Os arquivos não rastreados `tests/Tests.cs`, `tests/Projeto-Api-Tests.csproj` e `build_output.txt` foram preservados sem alteração.
 - **Segurança:** não avaliada nesta etapa; parecer pendente em `SECURITY.md`.
+
+## Ciclo TASK-25 - Refinamento do backlog das TASK-20 a TASK-24 (planejamento)
+
+- **Data:** 2027-01-01
+- **Task / Branch:** `feature/TASK-25-refinamento-backlog` (a partir de `developer` @ `edd4596`, PR para `developer`)
+- **Natureza:** tarefa de planejamento (PM). Nenhum código, view, controller, CSS ou JS foi alterado; build e testes automatizados não se aplicam a esta entrega.
+- **Escopo revisado:** `origin/developer` @ `edd4596` — `PLAN.md` (TASK-20 a TASK-25), `Controllers/HotelsController.cs` (action `Listing`), `Views/Hotels/Listing.cshtml`, `Views/Hotels/_HotelListingCard.cshtml`, `wwwroot/css/Hotels/hotel-listing.css`, `wwwroot/css/Flights/flights-listing.css`, `wwwroot/js/Hotels/hotel-listing.js`, `Models/Hotels/Hotel.cs` e referências de carregamento de CSS nas views.
+- **Artefatos:** `PLAN.md` — seção "Backlog refinado — decisão de 2027-01-01 (TASK-25)" (baseline B1–B7, decisões D1–D8, convenções de URL/DOM, ordem priorizada, dependências, matriz de propriedade de arquivos) e blocos das TASK-20 a TASK-25 atualizados (critérios de aceite, prioridades, dependências e branch/status da TASK-25). `TEST.md` — este registro.
+- **Decisão de refinamento:** backlog refinado em 2027-01-01, sem reunião; ordem vinculante **TASK-20 → TASK-21 → TASK-22 → TASK-23 → TASK-24**. TASK-25 passa a `Em Teste`; TASK-20 a TASK-24 permanecem `A Fazer`.
+- **Achados relevantes da revisão (detalhados em `PLAN.md`):** filtros e sort da listing existem no HTML mas estão ocultos por `hotel-listing.css:58-60`; o skeleton via `ViewData["Loading"]` nunca é ativado; `sortOrder` enviado pela view (`rating`, `name_asc`, `name_desc`) não é reconhecido pelo controller; `freebies` não é aplicado à consulta e "Estrelas" filtra `Hotel.Rating` em vez de `Hotel.Stars`; a paginação só preserva `location`; `home.css` não é carregado pela listing (os estilos ficam em `hotel-listing.css`).
+- **Limitações:** não houve execução da aplicação nem auditoria axe/Lighthouse nesta etapa (fora do escopo de planejamento); os critérios que dependem dessas verificações ficam para as TASK-20 a TASK-24 e seus pareceres de QA/Security.
+- **Pareceres:** QA e Security não emitidos nesta entrega (restritos ao papel PM).
+
+### Verificação de QA (2027-01-01)
+- **Resultado:** `Aprovado` — `Dentro do Escopo`.
+- **Diff do PR #28 (`origin/developer` @ `edd4596` ... `8011ca1`):** somente `PLAN.md` (+163/−57) e `TEST.md` (+12); nenhum código, view, CSS, JS, model ou migration alterado. Branch/worktree de QA em checkout temporário isolado; árvore local de outro bot preservada.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` → `0 Aviso(s), 0 Erro(s)` (exit 0).
+- **Testes:** `dotnet test Projeto-Hotel-Aviao.sln` → `Aprovado: 10, Com falha: 0, Ignorado: 0` (exit 0). São os 10 casos rastreados de `Tests/SecurityIntegrationTests.cs`; os 7 placeholders de `tests/Tests.cs` são arquivos não rastreados da árvore principal, ausentes neste checkout e não tocados.
+- **Conferência documental contra o código de `origin/developer` @ `edd4596`:**
+  - Baseline B1–B7 confirmado em `Controllers/HotelsController.cs` (`Listing`), `Views/Hotels/Listing.cshtml`, `Views/Hotels/_HotelListingCard.cshtml`, `wwwroot/css/Hotels/hotel-listing.css` (linhas 58-60), `wwwroot/js/Hotels/hotel-listing.js`, `Models/Hotels/Hotel.cs` e referências de `home.css` nas views.
+  - Critérios das TASK-20 a TASK-24 completos, verificáveis e sem contradição com o código atual; ordem 20 → 21 → 22 → 23 → 24 e dependências (20→21, 20→22, 21→22, 21→23, {20,21,22,23}→24) consistentes entre tabela, grafo e blocos das tasks.
+  - Único status alterado: TASK-25 (`A Fazer` → `Em Teste`); TASK-20..24 seguem `A Fazer`; demais tasks intactas.
+- **Observações não bloqueantes:** registradas em `QA.md` (redação de TASK-21/TASK-23; redundância do critério de consolidação de textos duplicados já removidos pela TASK-21).
+- **Limitação:** task de planejamento; não houve execução da aplicação nem auditoria axe/Lighthouse — essas evidências pertencem às TASK-20 a TASK-24.
+- **Parecer:** `Aprovado` — `Dentro do Escopo` (detalhes em `QA.md`). TASK-25 segue para `Em Revisão`; Security e aprovação manual pendentes. Sem merge.

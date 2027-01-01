@@ -169,3 +169,48 @@ Nenhum achado `Crítico` ou `Alto` introduzido ou remanescente no diff da TASK-0
 ### Parecer
 - `Liberado` — nenhum achado Crítico/Alto; controles de autorização, CSRF, validação de extensão/conteúdo/tamanho, limite da galeria, nome seguro e gravação condicional conferidos no diff `78ebfda`. Achados de severidade Baixa registrados como **TASK-27** e **TASK-28** no `PLAN.md` (backlog, não bloqueiam esta task).
 - Com o parecer de segurança, os três pareceres da TASK-09 (`TEST.md`, `QA.md` e `SECURITY.md`) estão prontos. **Não autorizo merge:** a task segue para **aprovação manual do usuário**.
+
+## TASK-25 - Refinamento do backlog das TASK-20 a TASK-24 (planejamento)
+
+- **PR / Task:** `feature/TASK-25-refinamento-backlog` (PR #28, base `developer`, commits `8011ca1` e `2ba0e40` sobre `edd4596`).
+- **Data:** 2027-01-01.
+- **Natureza:** tarefa de planejamento (PM), docs-only; sem alteração de código, views, CSS, JS, models, migrations ou dependências.
+- **Status:** `Liberado`
+
+### Diff auditado
+- `git diff --name-status edd4596..2ba0e40`: somente `M PLAN.md` (+164/−57), `M QA.md` (+32) e `M TEST.md` (+25). Nenhum arquivo não-`.md` alterado; nenhum binário, script ou código executável adicionado.
+- **Segredos:** 221 linhas adicionadas verificadas por padrão de segredo/credencial (`password`, `senha`, `secret`, `token`, `api_key`, `connection string`, `Server=`, `Pwd=`, chave privada). Nenhum segredo, credencial, token, string de conexão ou dado pessoal. O único casamento do padrão de conteúdo ativo é a palavra literal `<script>` dentro de um critério da TASK-21 que **proíbe** o fragmento parcial de conter `<script>`.
+- **Escopo/status:** apenas os blocos da TASK-25 e das TASK-20 a TASK-24 foram editados. TASK-20..24 permanecem `A Fazer`; a TASK-25 mudou `A Fazer` → `Em Teste` (`8011ca1`) → `Em Revisão` (`2ba0e40`) → `Aguardando Aprovação` (este parecer). Demais tasks (01–19, 26–28) intactas. Nenhuma alteração de branch/merge em `developer`/`master`.
+- **Coerência do refinamento:** ordem TASK-20 → 21 → 22 → 23 → 24 compatível com as dependências (20→21, 20→22, 21→22, 21→23, {20,21,22,23}→24) e com a matriz de propriedade de arquivos/regiões (sem sobreposição); baseline B1–B7 confere com `origin/developer` @ `edd4596` (incluindo `[Authorize]` em `HotelsController.Listing`, linha 37).
+
+### Dependências
+- `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` (2027-01-01, fonte nuget.org): **"O projeto fornecido `Projeto-Hotel-Aviao` não tem nenhum pacote vulnerável, considerando as fontes atuais."**
+- O diff não adiciona nem altera pacotes (`Projeto-Hotel-Aviao.csproj` fora do diff). Não há `package.json` (projeto .NET). Os critérios das TASK-21 e TASK-24 proíbem novas bibliotecas JS/CSS.
+
+### Risco de segurança dos critérios novos (TASK-20 a TASK-24)
+
+| Tema | Critério avaliado | Avaliação |
+|---|---|---|
+| Uploads | D8 e fora de escopo das TASK-20..24 | Fora do escopo; nenhuma nova superfície de upload. Controles da TASK-09 (`ImageUploadValidator`) permanecem intactos. |
+| Autenticação/autorização | D1 (fragmento parcial na mesma URL via `X-Requested-With`) | `Listing` é `[Authorize]` (`HotelsController.cs:37`). O critério não cria endpoint novo nem relaxa autorização; o fragmento expõe os mesmos dados da página completa ao mesmo usuário autenticado. `X-Requested-With` é negociação de formato, não autenticação. |
+| CSRF | TASK-20/21/22/23 (filtros, ordenação, paginação, empty/CTA) | Todas as operações são GET somente-leitura; nenhum POST ou mutação de estado é introduzido. Antiforgery existente (TASK-02/08) não é afetado. |
+| XSS / reflexão de parâmetros | Chaves de URL `location`, `propertyType`, `amenities`, `stars`, `sortOrder`, `minPrice`, `maxPrice`, `pageNumber`, `checkIn`, `checkOut`, `guests` | Os critérios restringem `amenities` a chaves controladas e `sortOrder` a um `switch` com valor desconhecido caindo no padrão. Razor codifica por padrão. Nenhum critério exige `Html.Raw` ou renderização insegura. Ver requisitos de verificação abaixo. |
+| Exposição de erros | TASK-21, estado `error` | O critério proíbe explicitamente `ex.Message`, stack trace e detalhe de banco no corpo 5xx do fragmento (detalhe só em log) e exige mensagem fixa na UI — alinhado a TASK-12/27. Reduz risco. |
+| Injeção SQL | TASK-20/22 (filtros e ordenação) | Critérios operam sobre campos existentes via LINQ/EF, sem SQL bruto, sem `FromSqlRaw`/`ExecuteSqlRaw` e sem coluna nova. `sortOrder` é whitelist por `switch`. |
+| Path traversal / redirect | TASK-23 (CTA "Limpar filtros") | CTA aponta para `/Hotels/Listing` (ou com `sortOrder` atual); nenhum caminho de arquivo ou redirecionamento externo é introduzido. |
+| Cache | TASK-21 (`Vary: X-Requested-With`) | `Vary` está correto para a negociação página × fragmento. Página autenticada: o fragmento não deve ser armazenado em cache compartilhado (sem `ResponseCache` público). Observação para a implementação da TASK-21, não bloqueante. |
+| Cadeia de suprimentos | TASK-21/24 | Proíbem novas bibliotecas/dependências externas; nenhum pacote novo no diff. |
+
+### Requisitos de verificação para as etapas de Security das TASK-20 a TASK-24 (não bloqueiam a TASK-25)
+- Manter `[Authorize]` na action `Listing` ao adicionar o retorno do fragmento parcial, sem `[AllowAnonymous]` e sem `ResponseCache` público; conferir `Vary: X-Requested-With`.
+- Codificar toda saída derivada da query string (atributos `value`, `checked`/`selected`, links de paginação/CTA). No JS, montar URL com `URLSearchParams`/`encodeURIComponent` e trocar o DOM por APIs de texto/DOM, nunca `innerHTML` com dados de servidor/URL.
+- Manter consultas parametrizadas via LINQ; não usar SQL bruto nem ordenação dinâmica por string do usuário.
+- No estado `error` do cliente, exibir apenas a mensagem fixa; nunca o corpo de erro do servidor.
+
+### Achados
+- Nenhum achado `Crítico`, `Alto` ou `Médio`. Nenhum bloqueio introduzido pelo diff.
+- Observação informativa: a codificação de saída de parâmetros refletidos na UI/JS e no fragmento não está escrita de forma literal nos critérios das TASK-20..23; fica registrada como requisito de verificação para o parecer de Security de cada uma dessas tasks (o Razor já codifica por padrão e nesta task não há código).
+
+### Parecer
+- `Liberado` — diff estritamente documental (`PLAN.md`, `QA.md`, `TEST.md`), sem segredos, sem código executável, sem alteração indevida de escopo/status de outras tasks, com critérios e dependências coerentes e sem risco de segurança relevante introduzido. Requisitos de verificação acima valem para as implementações das TASK-20..24.
+- TASK-25 não altera banco real, schema ou dados; não há bloqueio de segurança. Próximo passo: `Aguardando Aprovação` e integração do PR #28 em `developer` pelo Merger. Sem merge nesta etapa.
