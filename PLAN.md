@@ -444,7 +444,7 @@ Modelo de task - copie e preencha:
 - **Origem:** requisitos de acessibilidade e performance para listing page. Critérios refinados pela TASK-25 em 2027-01-01.
 
 ## TASK-25 - PM definir critérios de aceite e priorizar tasks 20-24
-- **Status:** `Em Revisão`
+- **Status:** `Aguardando Aprovação`
 - **Prioridade:** Alta
 - **Branch:** `feature/TASK-25-refinamento-backlog` (a partir de `developer`, PR para `developer`; substitui a previsão anterior de editar `developer` diretamente)
 - **Escopo permitido:** revisão de `PLAN.md`, definição/validação de critérios de aceite das TASK-20 a TASK-24, priorização e documentação de dependências; registro curto em `TEST.md`.
@@ -457,6 +457,7 @@ Modelo de task - copie e preencha:
   - [x] Reunião de planejamento substituída por backlog refinado registrado no PLAN.md em 2027-01-01 (seção "Backlog refinado").
 - **Validação (PM — 2027-01-01):** revisão feita sobre `origin/developer` @ `edd4596` (leitura de `HotelsController.Listing`, `Views/Hotels/Listing.cshtml`, `_HotelListingCard.cshtml`, `hotel-listing.css`, `hotel-listing.js` e `Hotel.cs`). Alterações restritas a `PLAN.md` e registro em `TEST.md`; nenhum código alterado e build não executado (tarefa de planejamento). Aguarda parecer de QA.
 - **Validação (QA — 2027-01-01):** parecer `Aprovado` — `Dentro do Escopo` (`QA.md`). Diff do PR #28 contra `origin/developer` @ `edd4596` restrito a `PLAN.md` e `TEST.md`; baseline B1–B7, critérios, ordem e dependências das TASK-20..24 conferidos contra o código; único status alterado antes do parecer foi o da própria TASK-25. `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 10/10 aprovados (testes rastreados). Registro em `TEST.md`. Status atualizado para `Em Revisão`; Security e aprovação manual pendentes. Sem merge.
+- **Validação (Security — 2027-01-01):** parecer `Liberado` (`SECURITY.md`). Diff `edd4596..2ba0e40` somente docs (`PLAN.md`, `QA.md`, `TEST.md`), sem segredos, sem código executável e sem alteração indevida de escopo/status; critérios das TASK-20..24 sem risco de segurança relevante e com requisitos de verificação registrados para as implementações. `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` → nenhum pacote vulnerável. TASK-25 não altera banco real: status atualizado para `Aguardando Aprovação`; próximo passo é a integração do PR #28 em `developer` pelo Merger. Sem merge nesta etapa.
 - **Origem:** workflow PM/Coder/QA definido anteriormente; necessidade de alinhamento antes do desenvolvimento.
 
 ## TASK-26 - Exibir mensagens de validação de upload nas telas admin
