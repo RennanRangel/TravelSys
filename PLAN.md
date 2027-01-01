@@ -104,17 +104,18 @@
 - **Validação:** build 0/0; app real + `travel_tester` como admin. Sem token: 12 ações retornam 400 sem alterar o banco. Com token: tasks (criar/atualizar/excluir), exclusão em massa, `DeleteFlight`/`DeleteHotel` e `SalvarAdmin` funcionam. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-09 - Validar uploads de imagem no AdminController
-- **Status:** `A Fazer`
+- **Status:** `Em Teste`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-09-validacao-uploads` (a criar)
+- **Branch:** `fix/TASK-09-validacao-uploads` (integrada via PR #18, commit `78ebfda`; aguardando pareceres de teste/QA/segurança)
 - **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers privados necessários.
 - **Fora de escopo:** views, models, banco e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
-  - [ ] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
-  - [ ] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
-  - [ ] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
-  - [ ] Projeto compila sem erros.
+  - [x] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
+  - [x] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
+  - [x] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
+  - [x] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
+  - [x] Projeto compila sem erros.
+- **Validação (Developers):** implementação integrada em `developer` pelo PR #18 (https://github.com/RennanRangel/TravelSys/pull/18), com `Services/ImageUploadValidator.cs` e uso nos quatro fluxos de upload do `AdminController`. Revalidado em `a0def44`: `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 17/17 aprovados. Pareceres de teste, QA e segurança pendentes.
 
 ## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
 - **Status:** `Aguardando Aprovação`
