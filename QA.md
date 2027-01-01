@@ -163,3 +163,24 @@
   - [x] Fluxos de salvar admin, excluir voo/hotel (unitário e massa) e gerenciar tarefas funcionam com token válido.
   - [x] Build 0 erros/0 avisos.
 - **Veredito:** `Aprovado` - `Dentro do Escopo`.
+
+## TASK-09 - Validar uploads de imagem no AdminController
+- **PR / Task:** implementação integrada em `developer` via PR #18 (commit `78ebfda`, merge `5aa5fc6`); registros/docs na branch `fix/TASK-09-validacao-uploads` (PR #23, base `developer`).
+- **Escopo:** `Dentro do Escopo` (ver ressalva de registro abaixo).
+- **Veredito:** `Aprovado`.
+- **Data:** 2027-01-01.
+
+### Conferência diff × PLAN.md × TEST.md
+- Diff de código do commit `78ebfda`: `Controllers/AdminController.cs` e novo `Services/ImageUploadValidator.cs` (209 linhas). Nenhuma view, model, migration, dependência ou outro controller foi alterado; o diff docs-only da branch é apenas `PLAN.md`/`QA.md`/`TEST.md`.
+- **Ressalva de registro de escopo:** o PLAN listava `Controllers/AdminController.cs` (trechos de upload) e "helpers privados necessários". O PR criou o helper como arquivo próprio em `Services/ImageUploadValidator.cs`. Verificado por grep: a classe é consumida exclusivamente pelo `AdminController` (validação/salvamento dos uploads), sem regra de negócio de outro domínio; por finalidade, é o helper necessário à TASK-09 e foi classificado como dentro do escopo. O texto do `PLAN.md` foi ajustado nesta branch para nomear explicitamente o arquivo, deixando o registro fiel ao diff.
+- **Critérios de aceite conferidos:**
+  - [x] Extensões permitidas `.jpg`/`.jpeg`/`.png`/`.webp` validadas por lista fechada (case-insensitive) e assinatura (magic bytes) compatível com a extensão; `.gif`, conteúdo texto com extensão `.jpg` e `.jpg` com conteúdo PNG foram rejeitados em execução.
+  - [x] Limite de 5 MB (`5 * 1024 * 1024`) aplicado antes da gravação e recontado durante a cópia; arquivo de 5 MB + 1 byte foi rejeitado sem gravar nada.
+  - [x] Todos os arquivos e o limite de 7 da galeria são validados antes de qualquer escrita; gravação é tudo-ou-nada com limpeza em falha de I/O ou de banco. Em execução: falha de validação em upload principal com logo/galeria válidos não deixou nenhum arquivo novo nem alterou o registro.
+  - [x] Nomes são `Guid.NewGuid().ToString("N")` + extensão canônica derivada do conteúdo; nomes originais com `..\..\` / `../../` resultaram em arquivos com GUID dentro de `wwwroot/images/uploads`, sem arquivo fora da pasta.
+- **Conferência test × implementação:** `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 17/17. Ressalva de evidência: desses 17, 10 são casos Theory/Fact de `Tests/SecurityIntegrationTests.cs` (TASK-01/02/03) e 7 são testes placeholder `Assert.True(true)` do arquivo não rastreado `tests/Tests.cs`; o repositório não tem teste automatizado cobrindo uploads. A validação funcional da TASK-09 foi feita por harness temporário fora do repositório (17 cenários, 17 aprovados), com app real via `WebApplicationFactory` e SQLite em memória — registrado em `TEST.md`.
+- **UX / acessibilidade:** o diff não altera Razor, CSS ou JS, portanto não há mudança de layout ou acessibilidade. Achado de UX (pré-existente nas views, fora do escopo permitido da TASK-09): em execução, as mensagens de validação de upload não aparecem em `CreateFlight` (POST re-renderiza `GestaoViagens`, sem validation summary), `UpdateHotel` (`EditHotel` sem validation summary) e, em `UpdateFlight`, erros de campo da galeria não aparecem porque `EditFlight` só tem summary `ModelOnly` (erros gerais aparecem). Em `CreateHotel` a mensagem é exibida. Como views estão explicitamente fora do escopo, isso não bloqueia a TASK-09; registrado como **TASK-26** no `PLAN.md`.
+- **Observações (fora do escopo):** remover imagem da galeria via `ImagesToDelete` continua apenas retirando o caminho da lista, sem apagar o arquivo antigo do disco (comportamento pré-existente). Não foi avaliado parecer de segurança nesta etapa — segue pendente para o Security.
+
+### Parecer
+- `Aprovado` — `Dentro do Escopo`. Implementação atende aos cinco critérios com evidência de build, testes e execução real dos quatro fluxos. Próximo passo: parecer de segurança (`SECURITY.md`).

@@ -293,3 +293,41 @@
 ### Limitações e observações
 - `CreateFlight`/`CreateHotel` com token são exercitados pelos formulários multipart existentes (token de formulário Razor) e serão validados em profundidade na TASK-09 (uploads).
 - Os JS leem o primeiro `__RequestVerificationToken` da página (campo oculto adicionado nas views de gestão/tarefas); tokens do ASP.NET são intercambiáveis na mesma sessão.
+
+## Ciclo TASK-09 - Validar uploads de imagem no AdminController
+- **Data:** 2027-01-01
+- **PR / Task:** `fix/TASK-09-validacao-uploads` (PR #23, docs) — implementação integrada em `developer` via PR #18 (commit `78ebfda`, merge `5aa5fc6`).
+- **Status:** `Aprovado`
+- **Código testado:** `origin/developer` em `5aa5fc6` (código `78ebfda`) + branch `fix/TASK-09-validacao-uploads` em `99ea7a5` (docs). Diff de código restrito a `Controllers/AdminController.cs` e `Services/ImageUploadValidator.cs`.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` → `0 erro(s), 0 aviso(s)`.
+- **Testes do repositório:** `dotnet test Projeto-Hotel-Aviao.sln` → 17/17 aprovados. Composição: 10 casos de `Tests/SecurityIntegrationTests.cs` (TASK-01/02/03) + 7 testes placeholder `Assert.True(true)` de `tests/Tests.cs` (arquivo não rastreado, mantido intacto). Nenhum teste do repositório exercita uploads/TASK-09.
+- **Validação funcional da TASK-09:** harness temporário de QA fora do repositório (`%TEMP%\task09_qa`, descartado), referenciando o projeto e reutilizando a `TravelSysFactory` oficial: app ASP.NET Core real via `WebApplicationFactory`, banco SQLite em memória (descartável), admin autenticado via `/Account/Login`, POSTs multipart reais em `/Admin/CreateFlight`, `/Admin/UpdateFlight/{id}`, `/Admin/CreateHotel` e `/Admin/UpdateHotel/{id}` com token antiforgery. Nenhum dado real/MySQL foi tocado; os arquivos gravados ficaram somente no diretório temporário do harness. **Limitação:** não foi executado contra MySQL/`dotnet run` nem houve inspeção visual em navegador; a persistência foi conferida via `ApplicationDbContext` SQLite.
+- **Resultado do harness:** 17 cenários executados, 17 aprovados.
+- **Arquivos enviados nos testes:** JPEG mínimo `FF D8 FF E0...`, PNG com assinatura de 8 bytes, WebP `RIFF....WEBP`; arquivos inválidos: texto com extensão `.jpg`/`.png`, `.gif` com `GIF89a`, `.jpg` com conteúdo PNG, arquivo de 5 MB + 1 byte, nomes com `..\..\` / `../../`.
+
+| Cenário | Esperado | Obtido | Severidade | Status |
+|---|---|---|---|---|
+| CreateFlight: logo `.JPEG`, main `.png`, 2 galerias `.webp`/`.jpg` válidos | 302 `/Admin/GestaoViagens`, voo criado, 4 arquivos | 302; voo criado; `Logo` GUID `.jpg`, `MainImage` GUID `.png`, galeria 2 caminhos GUID `.webp`/`.jpg`; 4 arquivos novos; nomes originais não usados | - | Passou |
+| CreateFlight: main `.jpg` com conteúdo texto (logo e galeria válidos) | rejeitar, não gravar voo nem arquivos | 200; 0 arquivos novos; total de voos inalterado | - | Passou (server-side) |
+| CreateFlight: logo `.gif` com `GIF89a` | rejeitar por extensão | 200; 0 arquivos novos; total de voos inalterado | - | Passou (server-side) |
+| CreateFlight: logo `.jpg` com conteúdo PNG | rejeitar por divergência extensão × conteúdo | 200; 0 arquivos novos; total de voos inalterado | - | Passou (server-side) |
+| CreateFlight: logo com 5 MB + 1 byte | rejeitar por tamanho | 200; 0 arquivos novos; total de voos inalterado | - | Passou (server-side) |
+| CreateFlight: 8 imagens na galeria (logo/main válidos) | rejeitar antes de gravar qualquer arquivo | 200; 0 arquivos novos; total de voos inalterado | - | Passou (server-side) |
+| CreateFlight: 7 imagens na galeria (limite exato) | aceitar | 302; voo criado; 7 caminhos na galeria; 9 arquivos novos (logo+main+7) | - | Passou |
+| CreateFlight: nomes `..\..\evil.jpg` e `../../evil.jpg` | nomes GUID dentro de `wwwroot/images/uploads`, sem traversal | 302; 2 arquivos distintos com GUID dentro da pasta de uploads; nenhum `evil`/arquivo fora da pasta | - | Passou |
+| CreateHotel: main `.jpg` + galeria `.png`/`.webp` | 302, hotel criado, 3 arquivos | 302; hotel criado; `MainImage` GUID `.jpg`; galeria com 2 GUIDs; 3 arquivos novos | - | Passou |
+| CreateHotel: main `.png` com conteúdo texto | rejeitar sem gravar | 200; 0 arquivos novos; total de hotéis inalterado | - | Passou (server-side) |
+| CreateHotel: 8 imagens na galeria | rejeitar sem gravar | 200; 0 arquivos novos; total de hotéis inalterado | - | Passou (server-side) |
+| UpdateFlight: só logo válido | atualizar logo; preservar `MainImage` e galeria; 1 arquivo novo | 302; logo GUID `.jpg`; `MainImage` e `GalleryImages` antigos preservados; 1 arquivo novo | - | Passou |
+| UpdateFlight: galeria atual com 7 + 1 nova (e logo válido) | rejeitar sem gravar nem alterar | 200; 0 arquivos novos; `Logo`, `GalleryImages` inalterados no banco | - | Passou (server-side) |
+| UpdateFlight: logo válido + galeria inválida (texto `.png`) | rejeitar tudo, não gravar nem o logo | 200; 0 arquivos novos; `Logo`, `MainImage`, `GalleryImages` inalterados | - | Passou (server-side) |
+| UpdateFlight: galeria atual com 2 + 1 `.webp` válida | acrescentar à galeria; preservar demais campos | 302; galeria com 3 caminhos (2 antigos + GUID `.webp`); logo/main preservados; 1 arquivo novo | - | Passou |
+| UpdateHotel: main `.png` + galeria `.jpg` válidos | atualizar e gravar 2 arquivos | 302 `/Admin/GestaoHospedagens`; `MainImage` GUID `.png`; galeria com 2 caminhos; 2 arquivos novos | - | Passou |
+| UpdateHotel: main `.jpg` com conteúdo texto + galeria válida | rejeitar sem gravar nem alterar | 200; 0 arquivos novos; `MainImage` e `GalleryImages` inalterados | - | Passou (server-side) |
+| UpdateHotel: galeria atual com 7 + 1 nova | rejeitar sem gravar nem alterar | 200; 0 arquivos novos; `MainImage` e `GalleryImages` inalterados | - | Passou (server-side) |
+
+### Limitações e observações
+- **Mensagens de erro na tela (UX):** no harness, a mensagem de validação apareceu no HTML apenas em `CreateHotel` (a view `CreateHotel.cshtml` tem `asp-validation-summary="All"`). Em `CreateFlight` (POST re-renderiza `GestaoViagens`, sem validation summary), `UpdateHotel` (`EditHotel` sem validation summary) e nos erros de campo da galeria em `UpdateFlight` (`EditFlight` só tem summary `ModelOnly`) a rejeição ocorreu no servidor (200, sem gravar), mas o texto do erro não foi renderizado. As views estão fora do escopo da TASK-09; achado registrado como **TASK-26** no `PLAN.md`.
+- O harness não testou remoção de imagens antigas do disco via `ImagesToDelete` (comportamento pré-existente: só remove da lista) nem falha de I/O/banco durante a gravação (limpeza tudo-ou-nada conferida por revisão de código).
+- Os arquivos não rastreados `tests/Tests.cs`, `tests/Projeto-Api-Tests.csproj` e `build_output.txt` foram preservados sem alteração.
+- **Segurança:** não avaliada nesta etapa; parecer pendente em `SECURITY.md`.

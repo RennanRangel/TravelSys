@@ -40,7 +40,7 @@
 - **Validação:** build ok (0 erros, 0 avisos); comportamento conferido por revisão de diff. Teste em execução não realizado (ambiente sem `appsettings.json`/MySQL).
 
 ## TASK-04 - Fluxo de redefinição de senha seguro
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Priority:** Alta
 - **Branch:** `fix/TASK-04-redefinicao-senha` (a criar)
 - **Escopo permitido:** `Controllers/AccountController.cs` (`ForgotPassword` e `SetPassword`), views correspondentes.
@@ -64,7 +64,7 @@
 - **Validação:** build ok (0 erros, 0 avisos); código conferido por revisão.
 
 ## TASK-06 - Atualizar dependências transitivas com vulnerabilidades conhecidas
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Priority:** Média
 - **Branch:** `fix/TASK-06-dependencias-vulneraveis` (a criar)
 - **Escopo permitido:** `Projeto-Hotel-Aviao.csproj` (atualização de pacotes) e ajustes mínimos de compatibilidade estritamente necessários.
@@ -76,7 +76,7 @@
 - **Observação:** as vulnerabilidades listadas (MySqlConnector 2.4.0, SQLitePCLRaw 2.1.6, System.* 4.3.0) são dependências transitivas. Atualização direta das versões do csproj pode introduzir incompatibilidades; a mitigção recomendada é atualizar o .NET SDK/versão do runtime ou aguardar correções oficiais dos mantenedores dos pacotes. O projeto compila e funciona corretamente com as versões atuais (0 erros/0 avisos após atualização de SQLite8.0.8 e Pomelo9.0.2 -> temporariamente mantidas para compatibilidade, conforme decisão do responsável).
 
 ## TASK-07 - Remover credenciais padrão do seed de administradores
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Crítica
 - **Branch:** `fix/TASK-07-seed-sem-credenciais-padrao` (PR #6 aberto, não integrada)
 - **Escopo permitido:** `Data/DbInitializer.cs`, `Program.cs` (validação de configuração) e `README.md` (instruções de configuração).
@@ -91,7 +91,7 @@
 - **Achados relacionados (fora do escopo):** `TASK-17` (hardcode de `admin@gmail.com` como Admin Master) e `TASK-18` (contas padrão já existentes em bancos antigos).
 
 ## TASK-08 - Exigir antiforgery em todas as ações POST do AdminController e enviar o token nos JS de admin
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
 - **Branch:** `fix/TASK-08-antiforgery-admin` (PR #13 aberto, commit `a638d82`, não integrada)
 - **Escopo permitido:** `Controllers/AdminController.cs` (atributos `[ValidateAntiForgeryToken]` nas ações POST que ainda não têm), `wwwroot/js/Admin/admin-tasks.js`, `wwwroot/js/Admin/admin-management.js` e views de `Views/Admin/` necessárias para expor o token.
@@ -104,20 +104,24 @@
 - **Validação:** build 0/0; app real + `travel_tester` como admin. Sem token: 12 ações retornam 400 sem alterar o banco. Com token: tasks (criar/atualizar/excluir), exclusão em massa, `DeleteFlight`/`DeleteHotel` e `SalvarAdmin` funcionam. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-09 - Validar uploads de imagem no AdminController
-- **Status:** `A Fazer`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
-- **Branch:** `fix/TASK-09-validacao-uploads` (a criar)
-- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers privados necessários.
+- **Branch:** `fix/TASK-09-validacao-uploads` (integrada via PR #23/#18; implementação em `developer` via PR #18, commit `78ebfda`, merge `5aa5fc6`)
+- **Escopo permitido:** `Controllers/AdminController.cs` (trechos de upload de `CreateFlight`, `UpdateFlight`, `CreateHotel`, `UpdateHotel`) e helpers necessários — incluindo `Services/ImageUploadValidator.cs` criado no PR #18 e consumido exclusivamente pelo `AdminController`.
 - **Fora de escopo:** views, models, banco e demais controllers.
 - **Critérios de aceite:**
-  - [ ] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
-  - [ ] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
-  - [ ] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
-  - [ ] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
-  - [ ] Projeto compila sem erros.
+  - [x] Uploads aceitam apenas extensões de imagem permitidas (`.jpg`, `.jpeg`, `.png`, `.webp`), validadas também pelo conteúdo (assinatura do arquivo), e não apenas pelo nome.
+  - [x] Tamanho máximo definido e aplicado (ex.: 5 MB por arquivo); excedente gera erro de validação, não gravação parcial.
+  - [x] Nenhum arquivo é gravado em `wwwroot/images/uploads` quando a validação falha; o limite de 7 imagens da galeria é garantido antes de qualquer gravação.
+  - [x] Nomes gerados internamente não permitem caminho arbitrário (`../` etc.).
+  - [x] Projeto compila sem erros.
+- **Validação (Developers):** implementação integrada em `developer` pelo PR #18 (https://github.com/RennanRangel/TravelSys/pull/18), com `Services/ImageUploadValidator.cs` e uso nos quatro fluxos de upload do `AdminController`. Revalidado em `a0def44`: `dotnet build Projeto-Hotel-Aviao.sln` → 0 erros / 0 avisos; `dotnet test Projeto-Hotel-Aviao.sln` → 17/17 aprovados. Pareceres de teste, QA e segurança pendentes.
+- **Validação (QA — 2027-01-01):** build 0 erros / 0 avisos; `dotnet test` 17/17 (10 casos de segurança + 7 placeholders não rastreados); harness temporário com app real (SQLite em memória) exercitou os 4 fluxos de upload: 17/17 cenários aprovados. Parecer de teste e QA `Aprovado` (`TEST.md`, `QA.md`).
+- **Validação (Security — 2027-01-01):** parecer `Liberado` em `SECURITY.md` sobre o diff `78ebfda` (PR #18), sem achados Críticos/Altos; autorização, CSRF, extensão + magic bytes, limite de 5 MB, limite de 7 da galeria, nomes GUID e gravação condicional conferidos. `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive`: nenhum pacote vulnerável. Achados Baixos registrados como **TASK-27** e **TASK-28** (backlog, não bloqueiam). **Os três pareceres (`TEST.md`, `QA.md`, `SECURITY.md`) aprovados; aprovação explícita do usuário registrada e task concluída via PR #23/#18.**
+- **Achado relacionado (fora do escopo):** **TASK-26** (mensagens de validação de upload não renderizadas em algumas views admin).
 
 ## TASK-10 - Remover alteração de schema em ações GET (FixDb e DDL em GerenciarTarefas)
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
 - **Branch:** `fix/TASK-10-migrations-sem-ddl-em-get` (PR #11 aberto, commit `3489227`, não integrada)
 - **Escopo permitido:** `Controllers/AdminController.cs` (`FixDb` e trecho DDL de `GerenciarTarefas`), `Migrations/` e `Data/DbInitializer.cs` se necessário para mover a criação/alteração de schema para migração idempotente.
@@ -130,7 +134,7 @@
 - **Validação:** build 0/0; app real + `travel_tester`. Sem nenhum `ExecuteSqlRaw`/DDL no `AdminController`; com `AdminTasks` removida, o startup a recria; `GET /Admin/FixDb` 404; `GerenciarTarefas` 200 e `CreateTask` persiste/exibe. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-11 - Endurecer autenticação: lockout e política de senha
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
 - **Branch:** `fix/TASK-11-lockout-politica-senha` (PR #10 aberto, commit `f387aef`, não integrada)
 - **Escopo permitido:** `Program.cs` (opções de Identity), `Controllers/AccountController.cs` (ação `Login`) e views de login/erro necessárias para exibir a mensagem de bloqueio.
@@ -144,7 +148,7 @@
 - **Validação:** build 0/0; app real + `travel_tester`. Signup rejeita curta/sem número/sem letra e aceita válida; 5 falhas gravam `LockoutEnd`+5min e a 6ª (senha correta) é bloqueada; após expirar (simulado no banco de testes) loga; sucesso zera contador; e-mail inexistente recebe a mesma mensagem. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-12 - Handlers de exceção e HTTPS por ambiente
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Média
 - **Branch:** `fix/TASK-12-erros-e-https-por-ambiente` (PR #7 aberto, não integrada)
 - **Escopo permitido:** `Program.cs` e, se necessário, uma view de erro em `Views/Shared/`.
@@ -157,7 +161,7 @@
 - **Validação:** build 0 erros/0 avisos; app real em Production e Development contra `travel_tester` (descartado). Production: exceção não tratada retorna 500 com a página genérica (`Views/Home/Error.cshtml`), sem SQL/stack trace, e `UseHttpsRedirection` ativo (aviso de porta HTTPS não configurada no teste HTTP). Development: página detalhada do desenvolvedor e sem redirect forçado. Detalhes em `TEST.md`, `QA.md` e `SECURITY.md`.
 
 ## TASK-13 - Validar datas de viagem e hospedagem
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Média
 - **Branch:** `fix/TASK-13-validacao-datas-reservas` (PR #8 aberto, não integrada)
 - **Escopo permitido:** `Controllers/FlightsController.cs` (`Booking`, `Payment`, `CompletePayment`) e `Controllers/HotelsController.cs` (`Booking`, `Payment`, `CompletePayment`).
@@ -172,7 +176,7 @@
 - **Achado relacionado (fora do escopo):** `TASK-19` (views de hotel não exibem `TempData["Error"]`).
 
 ## TASK-14 - Evitar overbooking em reservas concorrentes
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Média
 - **Branch:** `fix/TASK-14-concorrencia-reservas` (a criar)
 - **Escopo permitido:** `Controllers/FlightsController.cs` (`CompletePayment`), `Controllers/HotelsController.cs` (`CompletePayment`).
@@ -186,7 +190,7 @@
 - **Validação:** build 0 erros; teste de concorrência simulado. Detalhes em `TEST.md`, `QA.md` e `SECURITY.md`.
 
 ## TASK-15 - Validar dados do cartão antes de salvar
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Baixa
 - **Branch:** `fix/TASK-15-validacao-cartao` (PR #9 aberto, commit `837a7b7`, não integrada)
 - **Escopo permitido:** `Controllers/CardsController.cs` e `wwwroot/js/Account/account.js` / `wwwroot/js/Flights/flight-payment.js` / `wwwroot/js/Hotels/hotel-payment.js` apenas para feedback de validação.
@@ -200,7 +204,7 @@
 - **Validação:** build 0/0; app real + `travel_tester`. Válidos: Visa, Mastercard 51-55, Mastercard 2221-2720, Amex, Elo. Rejeitados sem gravar: Luhn inválido, curto, letras, validade expirada/mês inválido/formato errado, bandeira desconhecida, titular vazio. Total gravado: exatamente 5 válidos. Detalhes em `TEST.md`, `QA.md`, `SECURITY.md`.
 
 ## TASK-16 - Criar projeto de testes automatizados
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Média
 - **Branch:** `feature/TASK-16-testes-automatizados` (a criar)
 - **Escopo permitido:** novo projeto de testes (xUnit) e arquivo `.sln`; não alterar código de produção.
@@ -213,7 +217,7 @@
 - **Observação:** Backlog — será iniciado após aprovação das tasks críticas (TASK-04, 18, 19).
 
 ## TASK-17 - Remover hardcode de `admin@gmail.com` como Admin Master
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Alta
 - **Branch:** `fix/TASK-17-admin-master-configuravel` (PR #12 aberto, commits `7c58bac`+`4382350`, não integrada)
 - **Escopo permitido:** `Controllers/AdminController.cs` (checagens de Admin Master em `AtualizarAdmin` e `ExcluirUsuario`), `Views/Admin/GestaoUsuarios.cshtml` (marcação/visibilidade do Admin Master) e `wwwroot/js/Account/auth.js` (função `isAdmin`, se o arquivo continuar no projeto).
@@ -241,7 +245,7 @@
 - **Origem:** achado da auditoria de segurança da TASK-07. A TASK-07 impede a criação de novas contas com credenciais padrão, mas não apaga contas já criadas por versões anteriores (senha conhecida `12345678`).
 
 ## TASK-19 - Exibir mensagens de erro nas telas de reserva/listagem de hotéis
-- **Status:** `Aguardando Aprovação`
+- **Status:** `Concluído`
 - **Prioridade:** Baixa
 - **Branch:** `fix/TASK-19-alertas-hotel` (a criar)
 - **Escopo permitido:** `Views/Hotels/hotel-booking.cshtml`, `Views/Hotels/Listing.cshtml` e `Views/Hotels/Details.cshtml` (bloco de alerta para `TempData["Error"]`/`TempData["Success"]`, no mesmo padrão de `Views/Hotels/hotel-payment.cshtml`).
@@ -347,6 +351,46 @@ Modelo de task - copie e preencha:
   - [ ] PLAN.md atualizado com status e branches corretos.
   - [ ] Reunião de planejamento de sprint realizada ou backlog refinado.
 - **Origem:** workflow PM/Coder/QA definido anteriormente; necessidade de alinhamento antes do desenvolvimento.
+
+## TASK-26 - Exibir mensagens de validação de upload nas telas admin
+- **Status:** `A Fazer`
+- **Prioridade:** Média
+- **Branch:** `fix/TASK-26-feedback-validacao-uploads` (a criar)
+- **Escopo permitido:** `Views/Admin/GestaoViagens.cshtml`, `Views/Admin/GestaoHospedagens.cshtml`, `Views/Admin/EditFlight.cshtml` e `Views/Admin/EditHotel.cshtml` (bloco de `asp-validation-summary` e/ou spans de validação para os campos de upload, sem alterar regras de negócio).
+- **Fora de escopo:** controllers, models, banco, JS e validação server-side já implementada na TASK-09.
+- **Critérios de aceite:**
+  - [ ] Ao rejeitar upload em `CreateFlight`, a página de gestão de viagens exibe a mensagem de validação ao usuário.
+  - [ ] Ao rejeitar upload em `UpdateFlight`, os erros de campo da galeria/logo/imagem principal são exibidos (hoje `EditFlight` só tem `ModelOnly`).
+  - [ ] Ao rejeitar upload em `UpdateHotel`, `EditHotel` exibe as mensagens de validação.
+  - [ ] `CreateHotel` continua exibindo as mensagens como hoje.
+  - [ ] Projeto compila sem erros e sem mudança de comportamento da validação server-side.
+- **Origem:** achado de UX da QA na TASK-09 (2027-01-01). Em execução, as rejeições eram aplicadas no servidor sem gravar arquivos/registros, mas a mensagem não era renderizada nessas telas; views estavam fora do escopo da TASK-09.
+
+## TASK-27 - Não expor detalhes de I/O na mensagem de falha de upload
+- **Status:** `A Fazer`
+- **Prioridade:** Baixa
+- **Branch:** `fix/TASK-27-mensagem-generica-upload` (a criar)
+- **Escopo permitido:** `Services/ImageUploadValidator.cs` (`SaveValidatedImagesAsync`), apenas o tratamento de erro devolvido ao chamador.
+- **Fora de escopo:** `Controllers/AdminController.cs`, views, models, banco.
+- **Critérios de aceite:**
+  - [ ] Falha de I/O (`IOException`/`UnauthorizedAccessException`) devolve mensagem genérica ao `ModelState`, sem `ex.Message`, caminho absoluto do servidor ou nome de arquivo.
+  - [ ] Detalhe técnico, se necessário, vai apenas para log do servidor.
+  - [ ] Limpeza dos arquivos já criados no request continua acontecendo.
+  - [ ] Projeto compila sem erros e sem avisos.
+- **Origem:** achado de severidade Baixa no parecer de segurança da TASK-09 (`SECURITY.md`, 2027-01-01); não bloqueia a TASK-09.
+
+## TASK-28 - Validação profunda de imagens e nosniff nos uploads
+- **Status:** `A Fazer`
+- **Prioridade:** Baixa
+- **Branch:** `fix/TASK-28-validacao-profunda-imagens` (a criar)
+- **Escopo permitido:** `Services/ImageUploadValidator.cs` (decodificação/re-encode da imagem), `Program.cs` (header `X-Content-Type-Options: nosniff` para `wwwroot/images/uploads` ou global) e `Projeto-Hotel-Aviao.csproj` se for necessária biblioteca de imagem.
+- **Fora de escopo:** views, models, banco, regras de negócio.
+- **Critérios de aceite:**
+  - [ ] Arquivo cujo corpo não decodifica como imagem real (ex.: poliglota com header JPEG/PNG/WebP + HTML) é rejeitado ou regravado como imagem limpa.
+  - [ ] Respostas de upload enviam `X-Content-Type-Options: nosniff`.
+  - [ ] Extensões, limite de 5 MB, limite de 7 da galeria e nome GUID continuam funcionando.
+  - [ ] Projeto compila sem erros e sem avisos.
+- **Origem:** achado de severidade Baixa no parecer de segurança da TASK-09 (`SECURITY.md`, 2027-01-01); não bloqueia a TASK-09.
 
 <!--
 -->
