@@ -350,7 +350,7 @@ Modelo de task - copie e preencha:
 - Se `Hotel.Reviews` estiver zerado em todos os registros, "Popularidade" empata e cai no desempate (`Rating` desc, `Id` asc) — comportamento esperado e documentado.
 
 ## TASK-20 - Implementar filtros avançados na listing de hotéis
-- **Status:** `Em Teste`
+- **Status:** `Em Revisão`
 - **Prioridade:** Alta (1º na ordem de execução)
 - **Branch:** `feature/TASK-20-filtros-hoteis` (PR #31 aberto para `developer`, commit `6694655` + docs, não integrada)
 - **Depende de:** — (pré-requisito de TASK-21, TASK-22, TASK-23 e TASK-24). **Libera:** TASK-21, TASK-22.
