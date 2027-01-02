@@ -214,3 +214,42 @@ Nenhum achado `Crítico` ou `Alto` introduzido ou remanescente no diff da TASK-0
 ### Parecer
 - `Liberado` — diff estritamente documental (`PLAN.md`, `QA.md`, `TEST.md`), sem segredos, sem código executável, sem alteração indevida de escopo/status de outras tasks, com critérios e dependências coerentes e sem risco de segurança relevante introduzido. Requisitos de verificação acima valem para as implementações das TASK-20..24.
 - TASK-25 não altera banco real, schema ou dados; não há bloqueio de segurança. Próximo passo: `Aguardando Aprovação` e integração do PR #28 em `developer` pelo Merger. Sem merge nesta etapa.
+
+## TASK-20 - Filtros avançados na listing de hotéis
+
+- **PR / Task:** PR #31 (https://github.com/RennanRangel/TravelSys/pull/31), integrado em `developer` pelo merge `45ca9ae`; commits de código `6694655` (implementação) e `46f6fec` (docs). Auditoria sobre `origin/developer` @ `45ca9ae`.
+- **Data:** 2027-01-02.
+- **Status:** `Liberado`
+
+### Diff auditado
+- `git show --stat 6694655`: somente `Controllers/HotelsController.cs` (action `Listing`), `Models/Hotels/HotelListingViewModel.cs` (novo), `Views/Hotels/Listing.cshtml` e `wwwroot/css/Hotels/hotel-listing.css`. `git show --stat 46f6fec`: somente `PLAN.md` e `TEST.md` (documentação).
+- Nenhum arquivo de configuração, `.csproj`, `wwwroot/js`, `Data/`, `Migrations/`, banco ou outro controller foi alterado.
+
+### Controles verificados
+
+| Controle | Evidência | Situação |
+|---|---|---|
+| Autenticação/autorização | `HotelsController.Listing` mantém `[Authorize]` (linhas 36-38) e `[HttpGet]`; nenhum `[AllowAnonymous]`; a action continua recebendo só parâmetros de query e devolvendo a view para usuário autenticado. | OK |
+| CSRF / método | A única action alterada é GET somente-leitura; nenhum POST/PUT/DELETE nem mutação de estado; o formulário `#filterForm` usa `method="get"`. | OK |
+| XSS / reflexão de query string | `location` aparece apenas em `value="@filters.Location"`, no `<h2>` via `@(...)` e em URLs montadas com `Uri.EscapeDataString`; `sortOrder`, `propertyType`, `checkIn`, `checkOut`, `guests`, preços, estrelas e comodidades são emitidos com `@` do Razor (HTML-encoded). `BuildUrl`/`AddParameter` escapam nome e valor com `Uri.EscapeDataString` e retornam apenas caminho relativo `/Hotels/Listing?...` (sem open redirect). Evidência de QA em `TEST.md`: payload com `<script>` refletido como `&lt;script&gt;`. | OK |
+| Whitelist de `stars` | `FromQuery` aceita apenas inteiros 1–5, remove duplicatas e ordena; `stars=abc/0/6` é ignorado; a query usa `selectedStars.Contains(h.Stars.Value)` (LINQ parametrizado). | OK |
+| Whitelist de `amenities` | `KnownAmenities` (comparação ordinal) contém apenas as 6 chaves da tabela; as chaves são normalizadas para minúsculas e reordenadas por `AmenityOptions`; o `switch` do controller só trata `wifi`, `estacionamento`, `ar-condicionado`, `piscina`, `academia` e `cafe-da-manha` — valor desconhecido é ignorado. A view itera `AmenityOptions`, não a entrada bruta. | OK |
+| Ordenação | `sortOrder` é avaliado por `switch` com whitelist (`price_desc`, `rating_desc`, default `price asc`); nenhuma ordenação dinâmica por string. Observação não bloqueante: o valor bruto (após trim) é preservado no hidden/Limpar filtros/paginação, sempre codificado e escapado; não vira SQL nem HTML/JS. | OK |
+| Injeção SQL | Nenhum `FromSqlRaw`, `ExecuteSqlRaw`, `ExecuteSqlInterpolated` ou SQL concatenado no diff; os filtros usam `IQueryable` LINQ/EF com parâmetros; `ToLower().Contains(...)` é traduzido pelo provider. | OK |
+| Preços e paginação | `minPrice`/`maxPrice` usam `decimal.TryParse` (invariante, apenas sinal e ponto decimal); valores inválidos viram `null` e `min>max` é trocado; a saída usa `ToString("0.##", InvariantCulture)`. `pageNumber` é `int.TryParse`; a página é limitada a `[1, totalPages]` (ou 1 quando vazio); nenhum 500 nos casos de QA. | OK |
+| JS/DOM | O diff não altera JS; `hotel-listing.js` não recebe dados da query. O script inline da view só alterna a classe `open` da sidebar e não interpola entrada de usuário. Nenhum `Html.Raw`, `innerHTML`, `eval` ou `document.write` nos arquivos alterados. | OK |
+| Exposição de erros / logs | Nenhuma mensagem de exceção, stack trace ou dado interno adicionada; sem novos logs com dados sensíveis. | OK |
+| Segredos | Nenhum segredo, credencial, token, string de conexão ou chave adicionada nos commits `6694655` e `46f6fec`; padrão de segredo verificado nas linhas adicionadas. | OK |
+| Dependências | `Projeto-Hotel-Aviao.csproj` fora do diff; nenhum pacote novo. `dotnet list Projeto-Hotel-Aviao.csproj package --vulnerable --include-transitive` (2027-01-02): "O projeto fornecido `Projeto-Hotel-Aviao` não tem nenhum pacote vulnerável, considerando as fontes atuais." Não há `package.json`. | OK |
+
+### Achados
+- Nenhum achado `Crítico`, `Alto` ou `Médio`.
+- Observações informativas (não bloqueantes, sem impacto de segurança comprovado):
+  - `sortOrder` não é reduzido à whitelist no `HotelListingViewModel` (apenas trim); valores desconhecidos são ignorados na consulta e refletidos somente codificados/escapados em hidden e URLs. Hardening futuro: normalizar para a whitelist também no ViewModel.
+  - `checkIn`, `checkOut`, `propertyType` e `guests` são preservados como texto trimado e refletidos de forma codificada em hidden/URLs (não filtram hotéis nesta fase, conforme critério); validação de formato de data é hardening futuro, sem injeção.
+
+### Build
+- `dotnet build Projeto-Hotel-Aviao.sln` em `45ca9ae` (worktree `docs/TASK-20-security`): **0 Avisos, 0 Erros**.
+
+### Parecer
+- `Liberado` — a TASK-20 mantém a autorização, é GET somente-leitura, usa whitelists para estrelas/comodidades/ordenação, não usa SQL bruto, não adiciona segredos nem dependências e codifica/escapa toda saída derivada da query string. Com este parecer, os três pareceres da TASK-20 ficam completos (`TEST.md` e `QA.md` aprovados; `SECURITY.md` liberado) e a task segue para `Em Revisão`.
