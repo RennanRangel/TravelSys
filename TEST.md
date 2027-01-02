@@ -413,3 +413,107 @@ Os IDs abaixo são os IDs dos hotéis retornados na ordem em que aparecem na pá
 - Não houve inspeção visual em navegador real (viewport 1024px/390px, clique no toggle, layout dos sliders). A visibilidade foi verificada por análise das regras CSS aplicadas e por asserts sobre o HTML/CSS entregue; a validação visual e de acessibilidade cabe a QA/TASK-24.
 - Não foram executados os testes automatizados rastrados de `Tests/` nesta evidência (nenhum teste rastreado foi alterado); o harness temporário criado em `Tests/` para a tentativa em SQLite foi removido antes do commit.
 - **Pareceres:** QA e Security não avaliados nesta entrega; aprovação e merge pendentes.
+
+## Ciclo TASK-20 — Validação de QA — filtros avançados na listing de hotéis
+
+- **Data:** 2027-01-01
+- **PR / Task:** PR #31 (merge `45ca9ae` em `developer`); commit de código `6694655`; docs de desenvolvimento `46f6fec`. Parecer de QA registrado na branch `docs/TASK-20-qa` (base `origin/developer` @ `45ca9ae`).
+- **Status:** `Aprovado` (QA)
+- **Código testado:** `origin/developer` @ `45ca9ae`. Diff de código `6694655`: `Controllers/HotelsController.cs` (somente action `Listing`), `Views/Hotels/Listing.cshtml` (sidebar `#filterForm`, tabs, "Limpar filtros", paginação), `wwwroot/css/Hotels/hotel-listing.css` (visibilidade sidebar/tabs/toggle) e novo `Models/Hotels/HotelListingViewModel.cs`. Diff docs `46f6fec`: somente `PLAN.md` e `TEST.md`. Nenhum arquivo fora do escopo permitido; nenhuma alteração em `hotel-listing.js`, `_Header`/`_Layout`, `home.css`, `flights-listing.css`, `Hotel.cs`, `Data/`, `Migrations/` ou banco.
+- **Build:** `dotnet build Projeto-Hotel-Aviao.sln` → `0 Aviso(s), 0 Erro(s)`.
+- **Ambiente:** clone temporário isolado fora da árvore local (`%TEMP%\qa-task20`), sem tocar na working tree de outro bot. App ASP.NET Core real (`dotnet bin\Debug\net8.0\Projeto-Hotel-Aviao.dll --urls http://127.0.0.1:5195`, ambiente `Development`) contra instância MySQL 8.0.44 temporária e isolada (`127.0.0.1:3311`, datadir próprio em `%TEMP%`, banco `travel_qa20` criado via `EnsureCreated` e descartado ao final). Nenhum dado do banco do projeto foi acessado. Usuário comum criado via `POST /Account/Signup` e sessão autenticada por cookie real.
+- **Massa controlada (38 hotéis):** IDs 1–12 com `Stars` 5/4/3/1/nulo (ID 7 nulo), tipos Hotel/Resort/Motel/Apartment/Villa, preços de 90 a 750 (limites 100, 200, 350, 400), `Amenities` em pt-BR (`Wi-Fi`, `Piscina`, `Academia`, `Estacionamento`, `Ar-condicionado`, `Café da manhã`), em inglês legado (`wifi`, `pool`, `fitness`, `parking`, `air-conditioned`, `breakfast`, `Internet`, `Gym`), em caixa alta (`PISCINA, PISCINA COBERTA...`), nulo (ID 8) e vazio (ID 9). IDs 13–38 (26 hotéis "Lote 01".."Lote 26"): `Location="Lote City"`, `Type="Hotel"`, `Stars=3`, preços 101–126 (distintos) e comodidades alternando `Wi-Fi, Piscina` / `Internet, Pool`, para paginação e ordenação `price_desc`.
+- **Alias de URL usado na tabela:** `P = location=Lote&minPrice=100&maxPrice=1000&stars=3&amenities=wifi&sortOrder=price_desc&checkIn=2027-02-10&checkOut=2027-02-15&guests=3`; `R = location=Gramado&propertyType=Resort&minPrice=150&maxPrice=400&stars=4&stars=5&amenities=piscina&amenities=wifi&sortOrder=price_desc&checkIn=2027-02-10&checkOut=2027-02-15&guests=3`.
+
+### Cenários HTTP executados pelo QA (48/48 aprovados)
+
+Harness Node/HTTP fora do repositório (`%TEMP%\qa20-harness`), com cookies reais de sessão e comparação por igualdade de conjunto (filtros) ou sequência (paginação). Todas as requisições autenticadas retornaram HTTP 200; a verificação anônima retornou 302.
+
+| # | Cenário | URL | Status | Qtd. / IDs retornados (ordem da página) |
+|---:|---|---|---:|---|
+| 1 | stars=5 | `/Hotels/Listing?stars=5` | 200 | 3 — 1, 2, 9 |
+| 2 | stars=4&stars=5 (OR) | `/Hotels/Listing?stars=4&stars=5` | 200 | 7 — 1, 2, 3, 4, 8, 9, 11 |
+| 3 | stars=1 exclui `Stars` nulo | `/Hotels/Listing?stars=1` | 200 | 1 — 12 (ID 7 nulo fora) |
+| 4 | stars inválidos (abc,0,6) ignorados | `/Hotels/Listing?stars=abc&stars=0&stars=6` | 200 | 38 — todos 1–38 (2 págs.; pág. 1 com 24) |
+| 5 | stars duplicados deduplicados | `/Hotels/Listing?stars=5&stars=5` | 200 | 3 — 1, 2, 9 |
+| 6 | `rating`/`freebies` legados ignorados | `/Hotels/Listing?rating=5&freebies=Free%20breakfast` | 200 | 38 — todos 1–38 (2 págs.) |
+| 7 | min=200&max=400 inclusivo | `/Hotels/Listing?minPrice=200&maxPrice=400` | 200 | 6 — 1, 2, 3, 4, 7, 10 |
+| 8 | somente min=600 | `/Hotels/Listing?minPrice=600` | 200 | 2 — 8, 9 |
+| 9 | somente max=100 | `/Hotels/Listing?maxPrice=100` | 200 | 2 — 6, 12 |
+| 10 | min>max normalizado por troca | `/Hotels/Listing?minPrice=400&maxPrice=200` | 200 | 6 — 1, 2, 3, 4, 7, 10 |
+| 11 | preços não numéricos ignorados | `/Hotels/Listing?minPrice=abc&maxPrice=xyz` | 200 | 38 — todos 1–38 (2 págs.) |
+| 12 | min inválido + max válido | `/Hotels/Listing?minPrice=abc&maxPrice=200` | 200 | 32 — 1, 3, 5, 6, 11, 12 + 13–38 |
+| 13 | preços decimais inclusivos | `/Hotels/Listing?minPrice=349.50&maxPrice=350.50` | 200 | 1 — 2 |
+| 14 | amenities=piscina (sinônimos, caixa alta) | `/Hotels/Listing?amenities=piscina` | 200 | 33 — 1, 2, 3, 4, 7, 10, 11 + 13–38 |
+| 15 | amenities=wifi (sinônimos) | `/Hotels/Listing?amenities=wifi` | 200 | 34 — 1, 2, 3, 5, 6, 7, 10, 11 + 13–38 |
+| 16 | amenities=piscina&wifi (AND entre chaves) | `/Hotels/Listing?amenities=piscina&amenities=wifi` | 200 | 32 — 1, 2, 3, 7, 10, 11 + 13–38 |
+| 17 | academia&cafe-da-manha (AND) | `/Hotels/Listing?amenities=academia&amenities=cafe-da-manha` | 200 | 4 — 1, 2, 3, 10 |
+| 18 | ar-condicionado&estacionamento (AND) | `/Hotels/Listing?amenities=ar-condicionado&amenities=estacionamento` | 200 | 3 — 1, 2, 10 |
+| 19 | amenities=cafe-da-manha (acentos/inglês) | `/Hotels/Listing?amenities=cafe-da-manha` | 200 | 6 — 1, 2, 3, 5, 10, 12 |
+| 20 | amenities desconhecida ignorada | `/Hotels/Listing?amenities=spa` | 200 | 38 — todos 1–38 (2 págs.) |
+| 21 | amenities=WIFI (maiúscula) | `/Hotels/Listing?amenities=WIFI` | 200 | 34 — 1, 2, 3, 5, 6, 7, 10, 11 + 13–38 |
+| 22 | chave desconhecida junto de válida | `/Hotels/Listing?amenities=wifi&amenities=spa` | 200 | 34 — 1, 2, 3, 5, 6, 7, 10, 11 + 13–38 |
+| 23 | location casa `Location` ou `Name`, ci | `/Hotels/Listing?location=rio` | 200 | 3 — 1, 6, 11 |
+| 24 | location maiúscula | `/Hotels/Listing?location=GRAMADO` | 200 | 3 — 2, 5, 10 |
+| 25 | location casa nome do hotel | `/Hotels/Listing?location=alpha` | 200 | 1 — 1 |
+| 26 | location em branco ignorado | `/Hotels/Listing?location=%20%20` | 200 | 38 — todos 1–38 (2 págs.) |
+| 27 | propertyType=Resort | `/Hotels/Listing?propertyType=Resort` | 200 | 3 — 2, 8, 12 |
+| 28 | location&propertyType (AND) | `/Hotels/Listing?location=gramado&propertyType=Resort` | 200 | 1 — 2 |
+| 29 | location&propertyType (AND, 2) | `/Hotels/Listing?location=gramado&propertyType=Villa` | 200 | 2 — 5, 10 |
+| 30 | AND entre 4 grupos | `/Hotels/Listing?stars=5&amenities=wifi&maxPrice=300&location=rio` | 200 | 1 — 1 |
+| 31 | AND estrelas+tipo+comodidade+preço | `/Hotels/Listing?propertyType=Hotel&stars=4&amenities=piscina&minPrice=100&maxPrice=250` | 200 | 2 — 3, 11 |
+| 32 | combinação sem resultados | `/Hotels/Listing?propertyType=Hotel&location=Gramado&minPrice=200&maxPrice=400&stars=4&amenities=piscina` | 200 | 0 — nenhum |
+| 33 | paginação filtrada p1 (`price_desc`) | `/Hotels/Listing?{P}&pageNumber=1` | 200 | 24 — 38, 37, …, 15 (pág. 1 de 2; total 26; página ativa 1) |
+| 34 | paginação filtrada p2 | `/Hotels/Listing?{P}&pageNumber=2` | 200 | 2 — 14, 13 (pág. 2 de 2; página ativa 2) |
+| 35 | pageNumber=0 → 1 | `/Hotels/Listing?{P}&pageNumber=0` | 200 | 24 — mesma p1 (38…15); página ativa 1 |
+| 36 | pageNumber=-7 → 1 | `/Hotels/Listing?{P}&pageNumber=-7` | 200 | 24 — mesma p1 (38…15); página ativa 1 |
+| 37 | pageNumber=999 → última | `/Hotels/Listing?{P}&pageNumber=999` | 200 | 2 — 14, 13; página ativa 2 |
+| 38 | pageNumber=abc → 1 | `/Hotels/Listing?{P}&pageNumber=abc` | 200 | 24 — mesma p1 (38…15); página ativa 1 |
+| 39 | pageNumber gigante → 1 | `/Hotels/Listing?{P}&pageNumber=999999999999999999999999` | 200 | 24 — mesma p1 (38…15); página ativa 1 |
+| 40 | pageNumber=999 sem resultados | `/Hotels/Listing?propertyType=Hotel&location=Gramado&stars=4&pageNumber=999` | 200 | 0 — nenhum; `TotalPages=0`, sem exceção |
+| 41 | parâmetros inválidos sem 500 | `/Hotels/Listing?pageNumber=999999999999999999999999&minPrice=1e999&maxPrice=--&stars=abc&amenities=foo&guests=abc` | 200 | 38 — todos 1–38; sliders default 50/1200, `guests` inválido não vira hidden |
+| 42 | payloads Hostis/XSS refletidos | `/Hotels/Listing?propertyType=%3Cscript%3Ealert(1)%3C%2Fscript%3E&location=%22%3E%3Cimg%20src%3Dx%20onerror%3Dalert(1)%3E&sortOrder=%3Cscript%3E&checkIn=%3Cscript%3E&checkOut=%22%3E&guests=abc&amenities=foo` | 200 | 0 — payload escapado (`&lt;script&gt;`, `&quot;&gt;&lt;img`), sem tag crua |
+| 43 | controles refletem URL + Limpar filtros | `/Hotels/Listing?{R}` | 200 | 1 — 2; ver detalhes abaixo |
+| 44 | Limpar filtros sem `sortOrder` | `/Hotels/Listing?stars=5&location=Gramado` | 200 | 1 — 2; link `href="/Hotels/Listing"` |
+| 45 | sem filtros: todos participam | `/Hotels/Listing` | 200 | 38 — 1–38 (2 págs.; pág. 1 com 24); sem "Limpar filtros" |
+| 46 | apenas `sortOrder`: sem Limpar filtros, paginação preserva | `/Hotels/Listing?sortOrder=price_desc` | 200 | 38 — 1–38 (2 págs.); todos os links de paginações com `sortOrder=price_desc` |
+| 47 | trocar categoria preserva filtros/datas/guests e volta p1 | `/Hotels/Listing?location=Lote&propertyType=Hotel&checkIn=2027-02-10&checkOut=2027-02-15&guests=3&minPrice=100&maxPrice=1000&stars=3&amenities=wifi&sortOrder=price_desc&pageNumber=2` | 200 | 2 — 14, 13 (pág. 2); links de tab preservam demais parâmetros, sem `pageNumber` |
+| 48 | submeter `#filterForm` a partir da p2 volta à p1 | `GET /Hotels/Listing?` + serialização real dos inputs de `{P}&pageNumber=2` | 200 | 24 — 38…15; página ativa 1; `pageNumber` ausente do form |
+
+### Evidências complementares (HTTP)
+
+- **Cenário 43 (controles):** `#filterForm` com `method="get"` e `action="/Hotels/Listing"`; hidden `location=Gramado`, `propertyType=Resort`, `checkIn=2027-02-10`, `checkOut=2027-02-15`, `guests=3`, `sortOrder=price_desc`; checkboxes marcados `stars=4`, `stars=5`, `amenities=wifi`, `amenities=piscina`; sliders `minPrice=150` (min 50, max 1200) e `maxPrice=400`; link "Limpar filtros" com `href="/Hotels/Listing?sortOrder=price_desc"`; sem `name="freebies"`, `name="rating"` ou `name="pageNumber"`; tab ativa única "Resorts"; tabs "Hotéis" e "Resorts" preservam `location`, `checkIn`, `checkOut`, `guests`, `minPrice`, `maxPrice`, `stars` (4 e 5), `amenities` (wifi e piscina), `sortOrder` e omitem `pageNumber`; "Hotéis" troca `propertyType` para `Hotel`, "Resorts" (ativa) remove `propertyType`; os 3 links de paginação (anterior, 1, próxima) preservam todos os filtros e apontam `pageNumber=1`.
+- **Cenário 47 (tabs):** na p2 com `propertyType=Hotel`, a tab "Hotéis" (ativa) remove `propertyType` e a tab "Resorts" grava `propertyType=Resort`; ambas mantêm `location=Lote`, `checkIn`, `checkOut`, `guests=3`, `minPrice=100`, `maxPrice=1000`, `stars=3`, `amenities=wifi`, `sortOrder=price_desc`, sem `pageNumber`. Todos os links de paginação da p2 mantêm `propertyType=Hotel` e os demais parâmetros.
+- **Cenário 48 (submit real do form):** a serialização dos inputs bem-sucedidos de `#filterForm` (hidden + checkboxes marcados + ranges, sem `pageNumber`) produziu `location=Lote&propertyType=Hotel&checkIn=2027-02-10&checkOut=2027-02-15&guests=3&sortOrder=price_desc&minPrice=100&maxPrice=1000&stars=3&amenities=wifi`, retornando página ativa 1 e os IDs 38…15.
+- **Autorização:** `GET /Hotels/Listing?stars=5` sem sessão → `302` para `http://127.0.0.1:5195/Account/Login?ReturnUrl=%2FHotels%2FListing%3Fstars%3D5` (atributo `[Authorize]` preservado).
+- **CSS/JS (estático):** regra geral não oculta mais `.category-tabs-bar` nem `.listing-sidebar`; `@media (min-width: 1024px)` exibe `.listing-page .listing-sidebar` como `block` e oculta `#btnToggleFilters`; `.listing-sidebar.open` continua `display: block`; toggle inline existente alterna a classe `open` em `#listingSidebar`; `hotel-listing.js` não contém referências a `btnToggleFilters`/`listingSidebar` e não foi alterado.
+
+### Validação em navegador real (Edge headless 159, CDP) — 12/12 aprovados
+
+Sessão autenticada por formulário real de login em `/Account/Login` (redirecionou para `/Flights/Listing`), viewport via emulação de dispositivo, medições por `getComputedStyle` e `getBoundingClientRect`, cliques reais em controles nativos.
+
+| Cenário | Resultado obtido | Status |
+|---|---|---|
+| 1280px: sidebar `#listingSidebar` e `#filterForm` visíveis/operáveis | `display:block`, retângulo 280×881; checkbox de estrela e botão "Aplicar Filtros" com retângulo > 0 | Passou |
+| 1280px: `.category-tabs-bar` e tabs visíveis/operáveis | `display:flex`, 1265×82; tab "Resorts" 86×74 | Passou |
+| 1280px: `#btnToggleFilters` oculto | `display:none`, retângulo 0×0 | Passou |
+| 1280px: controles refletem URL `{R}` | estrelas marcadas 4 e 5; comodidades piscina e wifi; sliders 150/400; "Limpar filtros" = `/Hotels/Listing?sortOrder=price_desc`; 1 card ("Beta Resort") e sem overflow horizontal | Passou |
+| 1024px (limite): sidebar visível, toggle oculto, tabs visíveis | sidebar `display:block` 280×881; toggle `display:none`; tabs `display:flex` 1009×82 | Passou |
+| 1023px: sidebar fechada, toggle visível, tabs visíveis | sidebar `display:none` 0×0; toggle `display:flex` 96×38; tabs `display:flex` 1008×82 | Passou |
+| 390px: sidebar fechada, toggle visível, tabs acessíveis | sidebar `display:none`; toggle `display:flex` 96×38; tabs `display:flex` 375×75 | Passou |
+| 390px: clique em `#btnToggleFilters` abre a sidebar com controles | classe `open` presente; sidebar `display:block` 280×881; form 230×786; checkbox e "Aplicar Filtros" visíveis | Passou |
+| 390px: marcar 5 estrelas + clicar "Aplicar Filtros" navega por GET | URL final `...?location=Gramado&propertyType=Resort&sortOrder=price_desc&minPrice=50&maxPrice=1200&stars=5`; 1 card "Beta Resort · Gramado"; `stars=5` marcado | Passou |
+| 390px: segundo clique em `#btnToggleFilters` fecha a sidebar | classe `open` removida; sidebar `display:none` 0×0; toggle visível | Passou |
+| 1280px: clicar na tab "Villas" preserva filtros/datas/guests/sortOrder | URL `...?location=Gramado&propertyType=Villa&checkIn=2027-02-10&checkOut=2027-02-15&guests=3&minPrice=100&maxPrice=400&amenities=wifi&sortOrder=price_desc`; 2 cards ("Kappa Pousada", "Epsilon Inn"); tab ativa "Villas"; sem `pageNumber` | Passou |
+| 1280px: overflow horizontal | `false` em 1280px (medido junto ao cenário de controles) | Passou |
+
+- **Observação de UX (não bloqueante):** em 390px a página completa apresentou `scrollWidth > innerWidth` (overflow horizontal) antes e depois de abrir a sidebar; a TASK-20 altera apenas regras de visibilidade de sidebar/toggle/tabs e não define o grid de resultados. O critério de grid responsivo sem overflow é da TASK-21 e a auditoria de acessibilidade/performance é da TASK-24; registrado como observação para essas etapas, sem bloquear a TASK-20.
+- **Observação de UX (não bloqueante, herdada):** ao aplicar filtros sem mover os sliders, o GET envia os defaults `minPrice=50&maxPrice=1200` (comportamento já registrado pelo Tester e coerente com os valores exibidos).
+
+### Limitações
+
+- O harness de QA foi executado fora do repositório (`%TEMP%\qa20-harness`) e descartado ao final; screenshots foram gerados apenas como evidência temporária (`desktop-1280.png`, `mobile-390.png`), não versionados.
+- Não foi executada auditoria axe/Lighthouse nem leitura com leitor de tela (escopo da TASK-24); a validação de acessibilidade da TASK-20 limitou-se a verificar controles nativos, `type="button"`, links GET reais e ausência de `onclick` nas tabs.
+- Não foi avaliado parecer de segurança nesta etapa; segue pendente em `SECURITY.md`.
+- A ordenação foi exercitada apenas para confirmar persistência de `sortOrder` e o comportamento existente de `price_desc`; as opções/mapeamento completos de ordenação são da TASK-22.
+- A working tree local do repositório principal (branch `fix/TASK-09-validacao-uploads` e não rastreados) não foi alterada.
