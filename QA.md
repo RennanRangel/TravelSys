@@ -216,3 +216,27 @@
 
 ### Parecer
 - `Aprovado` — `Dentro do Escopo`. Refinamento das TASK-20 a TASK-24 está completo, verificável, coerente com o código de `developer` e sem alteração indevida de status. Próximo passo: TASK-25 → `Em Revisão`; segue para Security e aprovação manual. Sem merge.
+
+## TASK-20 - Filtros avançados na listing de hotéis
+- **PR / Task:** PR #31 (https://github.com/RennanRangel/TravelSys/pull/31), integrado em `developer` pelo merge `45ca9ae`; implementação `6694655`, docs de desenvolvimento `46f6fec`. Parecer emitido na branch `docs/TASK-20-qa` (base `origin/developer` @ `45ca9ae`, somente docs).
+- **Escopo:** `Dentro do Escopo`.
+- **Veredito:** `Aprovado`.
+- **Data:** 2027-01-01.
+
+### Conferência diff × PLAN.md × TEST.md × escopo
+- `git show --name-status --format=%s 6694655`: somente `M Controllers/HotelsController.cs`, `M Views/Hotels/Listing.cshtml`, `M wwwroot/css/Hotels/hotel-listing.css` e `A Models/Hotels/HotelListingViewModel.cs` (model opcional permitido). `46f6fec`: somente `M PLAN.md` e `M TEST.md`. Nenhum arquivo reservado às TASK-21..24 foi tocado: `wwwroot/js/Hotels/hotel-listing.js`, `Views/Shared/_Header.cshtml`, `Views/Shared/_Layout.cshtml`, `wwwroot/css/Shared/home.css`, `wwwroot/css/Flights/flights-listing.css`, `Models/Hotels/Hotel.cs`, `Data/`, `Migrations/`, demais controllers, `Tests/` e banco intactos.
+- **Escopo permitido respeitado:** no controller apenas a action `Listing`; na view apenas sidebar `#filterForm`, tabs de categoria, "Limpar filtros" e paginação; no CSS apenas regras de visibilidade de sidebar/toggle/tabs (a regra legada que ocultava `.listing-sidebar`/`.category-tabs-bar` foi removida e o `@media (min-width: 1024px)` restaura sidebar e oculta `#btnToggleFilters`).
+- **Critérios de aceite do PLAN.md:** todos os 11 critérios verificados e atendidos — controles visíveis/operáveis (≥1024px) e acessíveis via `#btnToggleFilters` (<1024px); `stars` sobre `Hotel.Stars` com OR no grupo, exclusão de nulos e deduplicação; preço inclusivo, limites isolados, não numéricos ignorados e troca de `min>max`; `amenities` por sinônimos case-insensitive em pt-BR/inglês, AND entre chaves, desconhecidas ignoradas, nulo/vazio sem exceção; `location` (Location/Name) e `propertyType` (Type) com AND entre grupos; persistência de URL, controles, paginação, `sortOrder` e retorno à página 1; robustez de `pageNumber` e parâmetros inválidos sem 500; "Limpar filtros" preservando `sortOrder`; sem mudança de schema; build 0/0; evidência em `TEST.md`.
+- **Status no PLAN.md:** TASK-20 alterada de `Em Teste` para `Em Revisão`; nenhuma outra task alterada.
+
+### Verificação executada por QA
+- `dotnet build Projeto-Hotel-Aviao.sln` no clone isolado → `0 Aviso(s), 0 Erro(s)`.
+- **HTTP:** 48/48 cenários `PASS` com app real (`127.0.0.1:5195`), MySQL 8.0.44 descartável (`travel_qa20`, `127.0.0.1:3311`) e massa controlada de 38 hotéis, com login/cookie reais; autorização anônima `302 → /Account/Login`; payloads XSS refletidos escapados. Detalhes em `TEST.md`.
+- **Navegador (Edge headless via CDP):** 12/12 cenários `PASS` — viewports 1280/1024/1023/390px, computed styles de sidebar/toggle/tabs, controles refletindo a URL, clique real no toggle mobile abrindo e fechando a sidebar, aplicar filtro por GET em 390px, tab "Villas" preservando filtros/datas/guests/sortOrder e ausência de overflow horizontal em 1280px. O `browser-results.json` da rodada anterior (10/12) estava desatualizado: os 2 `FAIL` eram expectativas incorretas do próprio harness (checkbox já marcado na URL e tab testada com `stars` incompatível), corrigidas e reexecutadas com `PASS` nas 12 linhas de `browser-qa.out.txt`; não eram bugs do produto. Detalhes em `TEST.md`.
+- **Observações não bloqueantes (UX):**
+  - Em 390px a página completa apresenta overflow horizontal pré-existente, fora do escopo da TASK-20 (a task só altera visibilidade de sidebar/toggle/tabs); o grid responsivo é da TASK-21 e a auditoria de acessibilidade/performance da TASK-24.
+  - Ao aplicar filtros sem mover os sliders, o GET envia os defaults `minPrice=50&maxPrice=1200` (comportamento herdado, coerente com os valores exibidos).
+  - A ordenação foi exercitada apenas quanto à persistência de `sortOrder` e ao comportamento existente de `price_desc`; opções/mapeamento completos são da TASK-22.
+
+### Parecer
+- `Aprovado` — `Dentro do Escopo`. A implementação da TASK-20 atende a todos os critérios de aceite com evidência de build, 48/48 cenários HTTP e 12/12 cenários em navegador real, sem arquivos fora do escopo e sem mudança de schema/banco. TASK-20 → `Em Revisão`. Próximo passo: parecer de Segurança (`SECURITY.md`) e aprovação manual; nenhum merge foi realizado nesta etapa.
